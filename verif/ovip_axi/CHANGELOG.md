@@ -198,6 +198,9 @@ breaks are called out explicitly in their changelog entry.
   `protocol_type` sends AXI4 traffic, and sets
   `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. `len_width` stays as
   it is: `check_config` does not require 4 on AXI3.
+- `check_config` reports an AXI4-Lite agent whose `bus_width` is not 4B or
+  8B: AXI4-Lite has a data bus of 32 or 64 bits (spec B1.1.2). It took any
+  width before. What to do: give an AXI4-Lite agent one of the two widths.
 - `ovip_axi_scoreboard` reports an actual transaction with no expected one
   (`AXI_SB/UNEXPECTED`) at `check_phase`, where it reported it on arrival.
   See the fix below. What to do: nothing, unless a bench relied on the
@@ -290,6 +293,9 @@ breaks are called out explicitly in their changelog entry.
   testbench in each role matches every transaction, and one fed by hand
   shows a match in both arrival orders, a mismatch, an orphan and an
   unexpected item.
+- `ovip_axi_agent_config_test`: `check_config` on configs built by hand.
+  A new config is AXI3 with the full interface, and an AXI4-Lite config is
+  taken with a 4B or 8B bus only.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors

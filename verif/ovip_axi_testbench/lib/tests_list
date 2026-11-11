@@ -4,6 +4,7 @@ ovip_axi3_burst_len_test
 ovip_axi3_wr_interleaving_test
 ovip_axi3_wr_ooo_test
 ovip_axi_4lite_test
+ovip_axi_agent_config_test
 ovip_axi_auto_byte_lanes_alignment_test
 ovip_axi_aux_signals_test
 ovip_axi_awready_waits_for_wvalid_test

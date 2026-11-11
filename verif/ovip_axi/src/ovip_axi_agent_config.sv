@@ -163,6 +163,9 @@ class ovip_axi_agent_config extends uvm_object;
 			if(wr_interleave_depth        != 1) `uvm_error("AXI_CFG", $sformatf("wr_interleave_depth(%0d) must be 1 on AXI-Lite", wr_interleave_depth))
 			if(rd_out_of_order_depth      != 1) `uvm_error("AXI_CFG", $sformatf("rd_out_of_order_depth(%0d) must be 1 on AXI-Lite", rd_out_of_order_depth))
 			if(rd_interleave_depth        != 1) `uvm_error("AXI_CFG", $sformatf("rd_interleave_depth(%0d) must be 1 on AXI-Lite", rd_interleave_depth))
+			// AXI4-Lite has a data bus of 32 or 64 bits (spec B1.1.2)
+			if(!(bus_width inside {OVIP_AXI_BUS_WIDTH_4B, OVIP_AXI_BUS_WIDTH_8B}))
+				`uvm_error("AXI_CFG", $sformatf("bus_width(%s) must be OVIP_AXI_BUS_WIDTH_4B or OVIP_AXI_BUS_WIDTH_8B on AXI-Lite", bus_width.name()))
 		end
 
 
