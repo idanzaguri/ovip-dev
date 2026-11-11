@@ -212,6 +212,13 @@ breaks are called out explicitly in their changelog entry.
   completer's cfg says passive and the config DB says active: the agent
   must be passive, with no driver and no sequencer.
 
+### Changed -- testbench
+
+- `ovip_apb_error_response_test` checks what its header says: the memory
+  at the address of the errored write must hold the word it had before
+  the write. The test read back another address, so a completer that
+  commits an errored write passed it.
+
 ## [0.3.0] -- 2026-10-26
 
 ### Added -- VIP

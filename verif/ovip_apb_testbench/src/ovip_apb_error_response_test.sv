@@ -3,9 +3,10 @@
 
 // PSLVERR round trip: the completer responds SLVERR to every access inside a
 // designated error window and OKAY elsewhere. The requester sequence checks
-// that the sampled slverr matches the window on both writes and reads, and
-// that an errored write did NOT update memory (the base slave sequence skips
-// the commit on SLVERR).
+// that the sampled slverr matches the window on both writes and reads. The
+// test checks that the errored write did NOT update memory (the base slave
+// sequence skips the commit on SLVERR): it puts a word at the address of
+// that write before the traffic and reads it back from the memory after it.
 class ovip_apb_err_window_slave_seq extends ovip_apb_base_slave_sequence;
 	`uvm_object_utils(ovip_apb_err_window_slave_seq)
 
@@ -71,7 +72,10 @@ class ovip_apb_error_response_test extends ovip_apb_base_test;
 		ovip_apb_error_response_seq seq = ovip_apb_error_response_seq::type_id::create("seq");
 		super.main_phase(phase);
 		phase.raise_objection(this);
+		mem.write(seq.err_addr, 32'h600D_DA7A);
 		seq.start(req_agent.master_sqr);
+		if(mem.read(seq.err_addr) !== 32'h600D_DA7A)
+			`uvm_error("APB_ERR_TEST", $sformatf("the errored write changed the memory at 0x%0h: 0x%0h, it held 0x600DDA7A", seq.err_addr, mem.read(seq.err_addr)))
 		#200ns;
 		phase.drop_objection(this);
 	endtask
