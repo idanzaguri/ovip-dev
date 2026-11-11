@@ -64,6 +64,12 @@ breaks are called out explicitly in their changelog entry.
   longer checks `strb` on an agent with `pstrb_en = 0`, where it is not
   driven, and it takes all ones as every lane of the bus. A strobe with a
   bit above the bus width that is not all ones still gets the warning.
+- `ovip_apb_base_slave_sequence` answered OKAY to a read with PSTRB
+  active, although its header promises PSLVERR for a request the monitor
+  flags (`tr.monitor_error`). The monitor forwarded its copy of the
+  request before it ran the check that sets the flag. The check runs
+  first now: such a read is answered PSLVERR with read data 0, and the
+  transaction on `analysis_port_cont` has the flag when it is published.
 
 ### Added -- testbench
 
@@ -87,6 +93,10 @@ breaks are called out explicitly in their changelog entry.
   and no PPROT): eight writes with the default strobes of `apb_write` and
   their read-backs, with no `APB_DRV/TR_CHK` warning, then one write with
   a strobe bit above the bus width, which warns only where PSTRB exists.
+- `ovip_apb_read_strb_test`: a read that the test drives on the wires
+  with PSTRB active on its SETUP cycle. `APB_MON/READ_STRB` is expected
+  from both monitors, the completer must answer PSLVERR with data 0, and
+  a legal read of the same address after it OKAY with the data.
 
 ## [0.3.0] -- 2026-10-26
 

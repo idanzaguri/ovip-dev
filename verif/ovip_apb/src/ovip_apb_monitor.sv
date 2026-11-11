@@ -208,9 +208,11 @@ task ovip_apb_monitor::track_transfer(output bit at_setup);
 	check_request_payload_xz();
 	tr = sample_request();
 	setup_pwdata = vif.monitor_cb.pwdata;
+	// first, so the request forwarded to the slave sequence carries
+	// monitor_error
+	check_read_strb(tr);
 	analysis_port_cont.write(tr);
 	send_rsp_req(tr);
-	check_read_strb(tr);
 
 	// SETUP lasts exactly one cycle: the next cycle must be ACCESS.
 	@(vif.monitor_cb);
