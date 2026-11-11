@@ -51,12 +51,14 @@ vlog -sv -mfcu -f $OVIP_ROOT/verif/ovip_ace/ovip_ace.f    # Questa/Modelsim
 
 **Concrete verification tasks, roughly in priority order:**
 
-- **Make the snoop path actually work.** In the shipped example the injected
-  snoop (`ovip_ace_slave_driver::push_snoop`) does **not** produce an observable
-  snoop transaction on the master's `mon.snoop_analysis_port`. Debug the
-  AC -> CR (-> CD) handshake between `ovip_ace_slave_driver::snoop_request_driver`
-  and `ovip_ace_master_driver::snoop_phase_driver`, add a self-checking example,
-  and confirm the monitor's `snoop_channel_monitor` reconstructs it.
+- **Verify the snoop path.** In the shipped example the injected snoop
+  (`ovip_ace_slave_driver::push_snoop`) completes with the default response
+  (CRRESP = 0, no data) and both monitors report it on `snoop_analysis_port`.
+  Add tests for the AC -> CR (-> CD) handshake between
+  `ovip_ace_slave_driver::snoop_request_driver` and
+  `ovip_ace_master_driver::snoop_phase_driver` with snoop data, with back
+  pressure and with several snoops, and confirm that the monitor's
+  `snoop_channel_monitor` reconstructs each one.
 - **Confirm RACK / WACK sequencing.** Verify `rack_wack_driver` (master) drives
   single-cycle pulses at the right time and that the monitor's
   `rack_wack_sequencing_monitor` (D6.2) fires correctly on good and bad stimulus.

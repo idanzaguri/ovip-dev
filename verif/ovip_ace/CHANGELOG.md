@@ -9,6 +9,17 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- The monitor never reported a snoop. `ovip_ace_monitor::extra_forks()`
+  called `rack_wack_sequencing_monitor()` and `snoop_channel_monitor()` in
+  one fork branch, and the first one never returns, so the second one never
+  started. The CR and CD stability checks sat behind the AC one in the same
+  way. Each task is a fork branch of its own now. `snoop_analysis_port`
+  carries the snoops, `check_snoop()` and the CR and CD stability checks
+  run, and the example prints `ACE_MON/SNOOP` from both monitors. A
+  testbench can see errors from these checks that were hidden before.
+
 ## [0.1.2] -- 2026-10-26
 
 ### Changed -- VIP

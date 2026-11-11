@@ -15,12 +15,12 @@ profiles via a runtime `cfg.profile` switch.
 >
 > - The code **compiles cleanly** on Questa and the coherent-loopback example
 >   **runs to `UVM_ERROR : 0`** for basic AR/AW/R traffic with the ACE coherency
->   fields (AxDOMAIN / AxSNOOP, RRESP\[3:2\]). That is the *only* thing that has
+>   fields (AxDOMAIN / AxSNOOP, RRESP\[3:2\]) and for one injected snoop, which
+>   both monitors report (`ACE_MON/SNOOP`). That is the *only* thing that has
 >   been observed to work.
-> - **The snoop channels (AC / CR / CD), RACK / WACK sequencing, the cache-line
+> - **Snoop responses with data (CD), RACK / WACK sequencing, the cache-line
 >   and ACE-Lite protocol checks, and the scoreboard have NOT been confirmed in
->   simulation.** In the shipped example the injected snoop does **not** currently
->   complete an observable transaction -- that path is unverified and may be buggy.
+>   simulation.**
 > - No regression exists for this VIP. No waveform has been reviewed against the
 >   spec. Treat every check and every driven signal as **unproven** until you
 >   verify it yourself.

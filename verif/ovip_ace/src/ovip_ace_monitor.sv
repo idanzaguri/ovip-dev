@@ -156,19 +156,14 @@ endfunction : sample_read_data
 task ovip_ace_monitor::extra_forks();
 	fork
 		ace_handshake_signals_xz_monitor();
-		// RACK/WACK and the snoop channels only exist in full ACE.
-		if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE)
-		begin
-			rack_wack_sequencing_monitor();
-			snoop_channel_monitor();
-		end
+		// RACK/WACK and the snoop channels only exist in full ACE. Each task
+		// runs forever, so each one is a fork branch of its own.
+		if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) rack_wack_sequencing_monitor();
+		if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) snoop_channel_monitor();
 		`ifndef OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS
-			if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE)
-			begin
-				ac_channel_signal_stability_check();
-				cr_channel_signal_stability_check();
-				cd_channel_signal_stability_check();
-			end
+			if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) ac_channel_signal_stability_check();
+			if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) cr_channel_signal_stability_check();
+			if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) cd_channel_signal_stability_check();
 		`endif
 	join_none
 endtask : extra_forks

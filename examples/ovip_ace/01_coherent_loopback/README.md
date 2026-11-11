@@ -26,9 +26,11 @@ make clean
 - **Confirmed:** the read/write path runs to `UVM_ERROR : 0`, and both monitors
   reconstruct the transactions with the correct ACE decode (`ReadOnce`,
   `WriteUnique`, `DOMAIN=INNER_SHAREABLE`).
-- **NOT confirmed:** the injected snoop does **not** currently produce an
-  observed snoop transaction (no `ACE_MON/SNOOP` line appears). The AC/CR/CD
-  path is unverified -- debugging it is the top task in
+- **Confirmed:** the injected snoop completes with the default response
+  (CRRESP = 0, no data), and both monitors report it with an `ACE_MON/SNOOP`
+  line.
+- **NOT confirmed:** a snoop response with data on CD, and everything else
+  that the example does not drive. See
   [`verif/ovip_ace/CONTRIBUTING.md`](../../../verif/ovip_ace/CONTRIBUTING.md).
 
 ## Note on the dummy AXI interface
