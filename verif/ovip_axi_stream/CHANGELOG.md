@@ -103,6 +103,11 @@ breaks are called out explicitly in their changelog entry.
   randomize a reserved byte on purpose. The item still does not know the
   agent's configuration: the README ("Writing sequences") says what a bare
   `randomize()` leaves to the user, and what it gives on Verilator.
+- The monitor's wake-up check took a reset under a waiting beat as
+  "TWAKEUP deasserted before TREADY" (`AXIS_MON/WAKEUP`), when the
+  transmitter dropped TWAKEUP with the reset, as an asynchronously reset
+  one does. The check now ends the transfer on an edge where ARESETn is
+  low, as the stability check does since 0.2.0.
 - `ovip_axi_stream_simple_packet_seq` built 32-bit data for every bus
   width, so on a bus of less than 4 bytes the scoreboard reported
   `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
@@ -143,6 +148,9 @@ breaks are called out explicitly in their changelog entry.
   on the TDATA and TUSER lanes of null bytes, position bytes and data
   bytes, with `check_undefined_data_lanes` 0 and 1. X held on a data byte
   through a wait gives no `AXIS_MON/STABILITY`.
+- `ovip_axi_stream_wakeup_reset_test`: AXI5-Stream agents with TWAKEUP, a
+  reset under a waiting beat with TVALID and TWAKEUP dropped with it, then
+  a packet with TWAKEUP HIGH after the release.
 
 ## [0.2.0] -- 2026-10-26
 

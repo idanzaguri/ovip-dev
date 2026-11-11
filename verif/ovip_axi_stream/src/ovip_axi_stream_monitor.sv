@@ -363,6 +363,9 @@ task ovip_axi_stream_monitor::wakeup_check();
 		while(!vif.monitor_cb.tready)
 		begin
 			@(vif.monitor_cb);
+			// A reset ends the transfer, as in stability_check: a transmitter
+			// reset asynchronously drops TWAKEUP on the same edge.
+			if(vif.monitor_cb.aresetn !== 1'b1) break;
 			if(vif.monitor_cb.twakeup !== 1'b1)
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/WAKEUP"}, "TWAKEUP deasserted before TREADY after going HIGH alongside TVALID (spec section 2.3).")
 		end
