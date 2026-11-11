@@ -175,6 +175,15 @@ class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
 		master_vif.master_cb.rready <= 0;
 	endtask : r
 
+	// A reset of `n` clock cycles. ARESETn rises right after a clock edge, and
+	// the task returns there: what the caller drives next is on the wires on
+	// the first clock edge with ARESETn high.
+	task reset(int n = 3);
+		if(!uvm_hdl_force("tb.rst_n", 1'b0)) `uvm_fatal("MON_CHECKS", "uvm_hdl_force(tb.rst_n) failed")
+		cyc(n);
+		if(!uvm_hdl_force("tb.rst_n", 1'b1)) `uvm_fatal("MON_CHECKS", "uvm_hdl_force(tb.rst_n) failed")
+	endtask : reset
+
 	// Expects the error `re` once from each monitor. `re` is a regular
 	// expression that starts at the message ID, after the tag of the agent.
 	function void expect_error(string re);
@@ -417,6 +426,54 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("responses right after their handshakes");
 	endtask : scen_early_response
 
+	// The exit from reset (spec A3.1.2, Figure A3-1). A VALID that is high on
+	// the first clock edge with ARESETn high is an error, and a handshake on
+	// that edge still counts: the transfers below complete.
+	task scen_reset_exit();
+		// the AW handshake on the first edge after the reset
+		reset();
+		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal AWVALID is high on the first rising clock edge after reset");
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		scenario_end("AW handshake on the first edge after reset");
+
+		// ARVALID and WVALID high on the first edge after the reset, with
+		// their READY one cycle later
+		reset();
+		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal ARVALID is high on the first rising clock edge after reset");
+		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal WVALID is high on the first rising clock edge after reset");
+		set_ar(2, 'h100);
+		master_vif.master_cb.arvalid <= 1;
+		set_w(1, 'h1, 'hFF, 1);
+		master_vif.master_cb.wvalid  <= 1;
+		cyc();
+		slave_vif.slave_cb.arready <= 1;
+		slave_vif.slave_cb.wready  <= 1;
+		cyc();
+		master_vif.master_cb.arvalid <= 0;
+		master_vif.master_cb.wvalid  <= 0;
+		slave_vif.slave_cb.arready   <= 0;
+		slave_vif.slave_cb.wready    <= 0;
+		r(2, 'h1, 1);
+		aw(1, 'h100);
+		b(1);
+		scenario_end("ARVALID and WVALID on the first edge after reset");
+
+		// legal: the VALIDs rise on the first edge after the reset, so they
+		// are high from the second one
+		reset();
+		cyc();
+		fork
+			aw(1, 'h100);
+			w(1, 'h1, 'hFF, 1);
+			ar(2, 'h100);
+		join
+		b(1);
+		r(2, 'h1, 1);
+		scenario_end("VALID from the second edge after reset");
+	endtask : scen_reset_exit
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -442,6 +499,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scen_outstanding_count();
 		scen_beat_count();
 		scen_early_response();
+		scen_reset_exit();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);

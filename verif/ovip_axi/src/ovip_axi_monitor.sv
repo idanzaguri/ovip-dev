@@ -108,6 +108,7 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 
 
 	extern virtual task check_that_all_valid_signals_are_low_while_reset();
+	extern virtual function void check_that_all_valid_signals_are_low_at_reset_exit();
 	extern virtual task hand_shake_signals_xz_monitor();
 	`ifndef OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS
 		extern virtual function void check_xz_write_address();
@@ -186,6 +187,7 @@ endfunction : build_phase
 
 
 task ovip_axi_monitor::run_phase(uvm_phase phase);
+	bit reset_seen = 0; // 1 once ARESETn was sampled low
 
 	// Setting signal masks based on the configuration object.
 	ADDR_MASK = (ovip_axi_addr_t'(1)<<cfg.addr_width)-1;
@@ -209,9 +211,21 @@ task ovip_axi_monitor::run_phase(uvm_phase phase);
 	forever
 	begin
 		`uvm_info(MESSAGE_TAG, "Waiting for reset de-assertion", UVM_DEBUG)
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn);
+		// the first clock edge with ARESETn high
+		forever
+		begin
+			@(vif.monitor_cb);
+			if(vif.monitor_cb.aresetn === 1'b0) reset_seen = 1;
+			if(vif.monitor_cb.aresetn) break;
+		end
 		`uvm_info(MESSAGE_TAG, "Reset has been de-asserted", UVM_DEBUG)
 
+		// The exit from a reset. A simulation may start with ARESETn high and
+		// the wires not driven yet, which is no exit from a reset.
+		if(reset_seen) check_that_all_valid_signals_are_low_at_reset_exit();
+
+		// The channel threads start on this clock edge and take a handshake
+		// that is on it.
 		`OVIP_BEGIN_FIRST_OF
 			rst_monitor();
 			fork
@@ -233,6 +247,7 @@ task ovip_axi_monitor::run_phase(uvm_phase phase);
 				extra_forks();
 			join
 		`OVIP_END_FIRST_OF
+		reset_seen = 1; // rst_monitor returned: ARESETn was sampled low
 	end
 endtask : run_phase
 
@@ -339,6 +354,23 @@ task ovip_axi_monitor::check_that_all_valid_signals_are_low_while_reset();
 		end
 	end
 endtask : check_that_all_valid_signals_are_low_while_reset
+
+
+// A VALID that is high on the first rising clock edge where ARESETn is high
+// after a reset. It may rise only after that edge (spec A3.1.2, Figure A3-1).
+// Called on that edge. Only a 1 is an error here, not an X or a Z.
+function void ovip_axi_monitor::check_that_all_valid_signals_are_low_at_reset_exit();
+	if(cfg.interface_type != OVIP_AXI_READ_ONLY_INTERFACE) begin
+		if(vif.monitor_cb.awvalid === 1'b1) `uvm_error({MESSAGE_TAG, "AXI_MON/BAD_VALIDATOR"}, "Signal AWVALID is high on the first rising clock edge after reset. It may rise only after that edge (spec A3.1.2).")
+		if(vif.monitor_cb.wvalid  === 1'b1) `uvm_error({MESSAGE_TAG, "AXI_MON/BAD_VALIDATOR"}, "Signal WVALID is high on the first rising clock edge after reset. It may rise only after that edge (spec A3.1.2).")
+		if(vif.monitor_cb.bvalid  === 1'b1) `uvm_error({MESSAGE_TAG, "AXI_MON/BAD_VALIDATOR"}, "Signal BVALID is high on the first rising clock edge after reset. It may rise only after that edge (spec A3.1.2).")
+	end
+
+	if(cfg.interface_type != OVIP_AXI_WRITE_ONLY_INTERFACE) begin
+		if(vif.monitor_cb.arvalid === 1'b1) `uvm_error({MESSAGE_TAG, "AXI_MON/BAD_VALIDATOR"}, "Signal ARVALID is high on the first rising clock edge after reset. It may rise only after that edge (spec A3.1.2).")
+		if(vif.monitor_cb.rvalid  === 1'b1) `uvm_error({MESSAGE_TAG, "AXI_MON/BAD_VALIDATOR"}, "Signal RVALID is high on the first rising clock edge after reset. It may rise only after that edge (spec A3.1.2).")
+	end
+endfunction : check_that_all_valid_signals_are_low_at_reset_exit
 
 
 task ovip_axi_monitor::hand_shake_signals_xz_monitor();
@@ -720,12 +752,15 @@ task ovip_axi_monitor::axi3_write_interleaved_monitor();
 	bit wr_interleaved_ids[ovip_axi_id_t]; // Interleaved writes are valid in AXI3 only
 	ovip_axi_id_t id;
 	bit addr_phase_exists;
+	bit on_start_edge = 1; // see waddr_phase_monitor
 
 	if(cfg.protocol_type != OVIP_PROTOCOL_AXI3) return;
 
 	forever
 	begin
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.wvalid && vif.monitor_cb.wready);
+		if(!(on_start_edge && (vif.monitor_cb.wvalid & vif.monitor_cb.wready) === 1'b1))
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.wvalid && vif.monitor_cb.wready);
+		on_start_edge = 0;
 		id = vif.monitor_cb.wid&WR_ID_MASK;
 
 		// Interleaved depth check
@@ -751,10 +786,15 @@ endfunction : axi3_write_out_of_order_checker
 task ovip_axi_monitor::waddr_phase_monitor();
 	ovip_axi_trans tr;
 	ovip_axi_id_t id;
+	// The thread starts on the first clock edge with ARESETn high. A handshake
+	// on that edge is taken like one on any later edge.
+	bit on_start_edge = 1;
 
 	forever
 	begin
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.awvalid & vif.monitor_cb.awready);
+		if(!(on_start_edge && (vif.monitor_cb.awvalid & vif.monitor_cb.awready) === 1'b1))
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.awvalid & vif.monitor_cb.awready);
+		on_start_edge = 0;
 
 		id = vif.monitor_cb.awid&WR_ID_MASK;
 		wr_address_phase_order.push_back(id);
@@ -810,6 +850,8 @@ endtask : waddr_phase_monitor
 
 
 task ovip_axi_monitor::wdata_phase_monitor();
+	bit on_start_edge = 1; // see waddr_phase_monitor
+
 	fork axi3_write_interleaved_monitor(); join_none
 
 	forever
@@ -818,7 +860,9 @@ task ovip_axi_monitor::wdata_phase_monitor();
 		ovip_axi_id_t id;
 		bit addr_phase_exists;
 
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.wvalid && vif.monitor_cb.wready);
+		if(!(on_start_edge && (vif.monitor_cb.wvalid & vif.monitor_cb.wready) === 1'b1))
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.wvalid && vif.monitor_cb.wready);
+		on_start_edge = 0;
 		if(vif.monitor_cb.awvalid && vif.monitor_cb.awready) addr_data_wr_phases_sync_sm.get(1);
 
 		// Stage I: Retrieve the transaction ID and check if the address phase has already been processed for it.
@@ -895,6 +939,7 @@ task ovip_axi_monitor::bresp_phase_monitor();
 	// 1 when the B transfer on the bus was tested against its write. A transfer
 	// starts on the first cycle with BVALID high and ends with its handshake.
 	bit transfer_checked = 0;
+	bit on_start_edge = 1; // see waddr_phase_monitor
 
 	forever
 	begin
@@ -902,7 +947,8 @@ task ovip_axi_monitor::bresp_phase_monitor();
 		ovip_axi_trans tr;
 		bit write_is_done;
 
-		@(vif.monitor_cb);
+		if(!on_start_edge) @(vif.monitor_cb);
+		on_start_edge = 0;
 		if((vif.monitor_cb.aresetn & vif.monitor_cb.bvalid) !== 1'b1)
 		begin
 			transfer_checked = 0;
@@ -967,10 +1013,13 @@ endtask : bresp_phase_monitor
 
 task ovip_axi_monitor::raddr_phase_monitor();
 	ovip_axi_trans tr;
+	bit on_start_edge = 1; // see waddr_phase_monitor
 
 	forever
 	begin
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.arvalid & vif.monitor_cb.arready);
+		if(!(on_start_edge && (vif.monitor_cb.arvalid & vif.monitor_cb.arready) === 1'b1))
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.arvalid & vif.monitor_cb.arready);
+		on_start_edge = 0;
 		++num_outstanding_rd;
 		check_outstanding();
 
@@ -1007,6 +1056,7 @@ task ovip_axi_monitor::rdata_phase_monitor();
 	// 1 when the R beat on the bus was tested against its read. A beat starts
 	// on the first cycle with RVALID high and ends with its handshake.
 	bit transfer_checked = 0;
+	bit on_start_edge = 1; // see waddr_phase_monitor
 
 	forever
 	begin
@@ -1014,7 +1064,8 @@ task ovip_axi_monitor::rdata_phase_monitor();
 		ovip_axi_id_t id;
 		bit read_is_open;
 
-		@(vif.monitor_cb);
+		if(!on_start_edge) @(vif.monitor_cb);
+		on_start_edge = 0;
 		if((vif.monitor_cb.aresetn & vif.monitor_cb.rvalid) !== 1'b1)
 		begin
 			transfer_checked = 0;

@@ -301,6 +301,10 @@ address arrives -- so the limit reflects work that is genuinely in flight on the
 
 Beside the X/Z check and the stability check, the monitor tests the traffic against rules of the protocol and reports a violation as a `UVM_ERROR` with an `AXI_MON/...` message ID. This section describes the checks whose rule needs more than the message says.
 
+### Reset
+
+While ARESETn is low every VALID must be low. The monitor checks it from the second clock edge of a reset, because a synchronous master or slave sees the reset on the first one. A VALID may rise only after the first rising clock edge where ARESETn is high (spec A3.1.2, Figure A3-1), so a VALID that is high on that edge is an error too. Both are `AXI_MON/BAD_VALIDATOR`. The check of the exit runs once the monitor has sampled ARESETn low, and it reports a `1` only, not an X or a Z: a bench may start with ARESETn high and the wires not driven yet. A handshake on that edge is still sampled, so the transfers after it are matched as usual.
+
 ### Responses and the handshakes they depend on
 
 A slave may assert BVALID only after the AW handshake and the last W handshake of the write, and RVALID only after the AR handshake of the read (spec A3.3.1). The monitor tests this on the first clock edge where BVALID or RVALID is high: the handshakes must be on an earlier edge. A VALID that is high too early is reported as `AXI_MON/BRESP` or `AXI_MON/RDATA`, also when its own handshake comes late enough. A response or a read beat that is accepted with no such write or read behind it is dropped.

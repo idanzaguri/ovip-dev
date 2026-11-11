@@ -11,6 +11,13 @@ breaks are called out explicitly in their changelog entry.
 
 ### Added -- VIP
 
+- The monitor checks the exit from reset: a VALID that is high on the first
+  rising clock edge where ARESETn is high after a reset is
+  `AXI_MON/BAD_VALIDATOR` (spec A3.1.2, Figure A3-1). It was not checked.
+  The channel threads of the monitor started on that edge and waited for
+  the next one, so a handshake on it was lost and the errors that followed
+  named other things. They take a handshake on that edge now. The check
+  runs once ARESETn was sampled low, and reports a `1` only.
 - On AXI3 the monitor checks WID. An X or Z on WID at a W handshake is
   `AXI_MON/XZ_CHECK`, and a change of WID while WVALID waits for WREADY is
   `AXI_MON/STABILITY_CHECK`. WID had neither check: an X on it was read as
