@@ -47,6 +47,14 @@ breaks are called out explicitly in their changelog entry.
   section 3.1.1): every cycle with TVALID HIGH is a transfer, and the
   monitor's stability and wake-up checks, which watch a waiting beat, do
   not run.
+- `ovip_axi_stream_trans::compare()` failed on a queue that only one side
+  filled, so the scoreboard reported `AXIS_SB/MISMATCH` on correct
+  traffic: with `tkeep_en = 0` and `tstrb_en = 0` the monitor fills no
+  `keep_beats` and `strb_beats` while `ovip_axi_stream_simple_packet_seq`
+  always does, and with `tuser_en = 1` the monitor fills `user_beats`
+  while the sequence does not. `keep_beats`, `strb_beats` and `user_beats`
+  are compared only when both items filled them now, as `ovip_axi` does
+  for `resp_beats`, and `diff()` follows the same rule.
 
 ### Added -- testbench
 
@@ -64,6 +72,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_no_tready_test`: `tready_en = 0` on both agents and
   nothing driving the wire. The packets go out one beat per cycle and the
   scoreboard matches them.
+- `ovip_axi_stream_compare_test`: the scoreboard on a link with TKEEP and
+  TSTRB absent and TUSER present, and `compare()` and `diff()` called
+  directly with a queue that one side did not fill.
 
 ## [0.2.0] -- 2026-10-26
 

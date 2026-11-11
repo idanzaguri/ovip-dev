@@ -134,6 +134,8 @@ endclass
 
 The receiver side is pattern-driven, not item-driven -- `ovip_axi_stream_base_slave_sequence` pulls monitor-captured packets off the slave sequencer's `response_req_port` and exposes a `process_request(req)` hook for tests that want to react (push a new TREADY pattern, log, etc.).
 
+The monitor fills `keep_beats`, `strb_beats` and `user_beats` of the packets it publishes only for a signal that is on the interface (`tkeep_en`, `tstrb_en`, `tuser_en`). `ovip_axi_stream_trans::compare()`, which the scoreboard uses, compares each of these queues only when both items filled it. So an expected item may carry a queue for an absent signal, or leave out a queue for a present one. `diff()` follows the same rule.
+
 ## Reading further
 
 This README covers the surface most users hit day-to-day. For the edge cases -- every spec-rule monitor check in `src/ovip_axi_stream_monitor.sv`, the transmitter's per-beat lane handling in `src/ovip_axi_stream_master_driver.sv`, the scoreboard's per-TID FIFO policy in `src/ovip_axi_stream_scoreboard.sv` -- **the code is the authoritative reference**. Every source file opens with a short header explaining what it does and where to look next. If you hit something the README should spell out and doesn't, an issue or PR is welcome.

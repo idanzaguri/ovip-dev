@@ -201,14 +201,21 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 	// timestamps, and timing knobs are intentionally ignored, since two
 	// transactions can be functionally identical on the wire while differing
 	// in any of those.
+	//
+	// keep_beats, strb_beats and user_beats are compared only when both sides
+	// filled them. The monitor fills each of them only when its signal is on
+	// the interface, and a sequence may fill a queue for a signal that is
+	// absent or leave out one that is present, so a queue that is empty on one
+	// side says nothing. `wakeup` is a bit and has no empty value: the monitor
+	// leaves it 0 without TWAKEUP, so leave it 0 in an expected item then.
 	virtual function bit do_compare(uvm_object rhs, uvm_comparer comparer);
 		ovip_axi_stream_trans tr;
 		if(!$cast(tr, rhs)) return 0;
 		return super.do_compare(rhs, comparer)
 			&& data_beats == tr.data_beats
-			&& keep_beats == tr.keep_beats
-			&& strb_beats == tr.strb_beats
-			&& user_beats == tr.user_beats
+			&& (keep_beats.size() == 0 || tr.keep_beats.size() == 0 || keep_beats == tr.keep_beats)
+			&& (strb_beats.size() == 0 || tr.strb_beats.size() == 0 || strb_beats == tr.strb_beats)
+			&& (user_beats.size() == 0 || tr.user_beats.size() == 0 || user_beats == tr.user_beats)
 			&& id         == tr.id
 			&& dest       == tr.dest
 			&& wakeup     == tr.wakeup;
@@ -225,9 +232,12 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 		if(dest       != rhs.dest      ) s = {s, $sformatf("  dest:       expected=0x%0h   actual=0x%0h\n",  dest,      rhs.dest)};
 		if(wakeup     != rhs.wakeup    ) s = {s, $sformatf("  wakeup:     expected=%0b     actual=%0b\n",    wakeup,    rhs.wakeup)};
 		if(data_beats != rhs.data_beats) s = {s, $sformatf("  data_beats: expected=%p      actual=%p\n",     data_beats, rhs.data_beats)};
-		if(keep_beats != rhs.keep_beats) s = {s, $sformatf("  keep_beats: expected=%p      actual=%p\n",     keep_beats, rhs.keep_beats)};
-		if(strb_beats != rhs.strb_beats) s = {s, $sformatf("  strb_beats: expected=%p      actual=%p\n",     strb_beats, rhs.strb_beats)};
-		if(user_beats != rhs.user_beats) s = {s, $sformatf("  user_beats: expected=%p      actual=%p\n",     user_beats, rhs.user_beats)};
+		if(keep_beats.size() && rhs.keep_beats.size() && keep_beats != rhs.keep_beats)
+		                                 s = {s, $sformatf("  keep_beats: expected=%p      actual=%p\n",     keep_beats, rhs.keep_beats)};
+		if(strb_beats.size() && rhs.strb_beats.size() && strb_beats != rhs.strb_beats)
+		                                 s = {s, $sformatf("  strb_beats: expected=%p      actual=%p\n",     strb_beats, rhs.strb_beats)};
+		if(user_beats.size() && rhs.user_beats.size() && user_beats != rhs.user_beats)
+		                                 s = {s, $sformatf("  user_beats: expected=%p      actual=%p\n",     user_beats, rhs.user_beats)};
 		return s;
 	endfunction : diff
 
