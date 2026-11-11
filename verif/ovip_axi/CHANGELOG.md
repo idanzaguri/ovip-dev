@@ -62,6 +62,10 @@ breaks are called out explicitly in their changelog entry.
   reported as `AXI_MON/OUTSTANDING_EXCEED` with 4294967295 writes. The
   message of the total limit prints `num_outstanding_transactions`, where
   it printed `num_outstanding_rd_transactions`.
+- Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
+  transfer less than the data phase had: 11 beats were "a total of 10
+  transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,
+  also for a read: an AxLEN of 1 was "AWLEN=2", and is "AxLEN=1" now.
 
 ### Added -- testbench
 
@@ -89,6 +93,9 @@ breaks are called out explicitly in their changelog entry.
   whose X is on a WDATA byte with an X strobe. Its new last part puts an X
   on an unstrobed WDATA byte and on an unused RDATA lane: no error by
   default, one error each with the bit set.
+- `ovip_axi_bad_dba_test` and `ovip_axi_data_before_address_test` expect
+  the real transfer count in the `AXI_MON/AWLEN_MISMATCH` text (11 and 10,
+  where they expected 10 and 9).
 - `ovip_mem_test`: on EDA Playground (the bundle's `eda_tb.sv` defines
   `OVIP_EDA_PLAYGROUND`) the write_bytestream benchmark runs rounds for 15 s
   of wall time instead of the 1000 rounds that ran past the site's runtime

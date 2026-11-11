@@ -112,8 +112,8 @@ class ovip_axi_bad_dba_test extends ovip_axi_base_test;
 			axi_bad_dba_seq seq = axi_bad_dba_seq::type_id::create("seq");
 			custom_report_server.expected_errors.push_back("xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #12.");
 			custom_report_server.expected_errors.push_back("xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #12.");
-			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 10 transfers, but the address phase specified an AWLEN of 9!");
-			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 10 transfers, but the address phase specified an AWLEN of 9!");
+			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 11 transfers, but the address phase specified an AWLEN of 9!");
+			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 11 transfers, but the address phase specified an AWLEN of 9!");
 
 			seq.start(master_agent.sqr);
 		end

@@ -483,7 +483,7 @@ function void ovip_axi_monitor::check_data_phase(ovip_axi_trans tr);
 
 		if(!tr.got_last_beat && num_beats >= burst_len)
 		begin
-			`uvm_error(error_tag, $sformatf("Missing xLAST: The expected xLAST assertion on transfer #%0d (as per AWLEN=%0d) was not observed.", num_beats, burst_len))
+			`uvm_error(error_tag, $sformatf("Missing xLAST: The expected xLAST assertion on transfer #%0d (as per AxLEN=%0d) was not observed.", num_beats, tr.len))
 			tr.monitor_error = 1;
 		end
 	end
@@ -662,7 +662,7 @@ function void ovip_axi_monitor::check_wr_data_phase_post_address(ovip_axi_trans 
 	if(last_beat > tr.len) // more transfer then expected
 	begin
 		`uvm_error({MESSAGE_TAG, "AXI_MON/AWLEN_MISMATCH"}, $sformatf("Transaction length mismatch. Data phase indicated a total of %0d transfers, but the address phase specified an AWLEN of %0d!",
-			last_beat, tr.len))
+			tr.burst_index, tr.len))
 		tr.monitor_error = 1;
 		last_beat = tr.len;
 	end

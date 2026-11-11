@@ -234,8 +234,8 @@ class ovip_axi_data_before_address_test extends ovip_axi_base_test;
 		
 		// missing last
 		begin
-			custom_report_server.expected_errors.push_back("AXI_MON.AWLEN_MISMATCH.*Transaction length mismatch. Data phase indicated a total of 9 transfers, but the address phase specified an AWLEN of 5");
-			custom_report_server.expected_errors.push_back("AXI_MON.AWLEN_MISMATCH.*Transaction length mismatch. Data phase indicated a total of 9 transfers, but the address phase specified an AWLEN of 5");
+			custom_report_server.expected_errors.push_back("AXI_MON.AWLEN_MISMATCH.*Transaction length mismatch. Data phase indicated a total of 10 transfers, but the address phase specified an AWLEN of 5");
+			custom_report_server.expected_errors.push_back("AXI_MON.AWLEN_MISMATCH.*Transaction length mismatch. Data phase indicated a total of 10 transfers, but the address phase specified an AWLEN of 5");
 
 			@(master_vif.master_cb);
 			master_vif.master_cb.wvalid <= 1;

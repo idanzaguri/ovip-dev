@@ -314,6 +314,24 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		slave_cfg.num_outstanding_rd_transactions  = 0;
 	endtask : scen_outstanding_count
 
+	// A write and a read with one beat more than AxLEN+1, the address first:
+	// xLAST is missing on the beat where AxLEN puts it, and the message
+	// names AxLEN with its value.
+	task scen_beat_count();
+		expect_error("AXI_MON/WR\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		aw(1, 'h100, 1);
+		w(1, 'h1, 'hFF, 0);
+		w(1, 'h2, 'hFF, 0);
+		w(1, 'h3, 'hFF, 1);
+		b(1);
+		expect_error("AXI_MON/RD\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		ar(2, 'h100, 1);
+		r(2, 'h1, 0);
+		r(2, 'h2, 0);
+		r(2, 'h3, 1);
+		scenario_end("beat count");
+	endtask : scen_beat_count
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -337,6 +355,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scen_message_tags();
 		scen_undefined_data_lanes();
 		scen_outstanding_count();
+		scen_beat_count();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
