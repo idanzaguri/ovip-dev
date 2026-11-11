@@ -28,6 +28,9 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `ovip_mem_space::add_striped_region` took a sub listed twice in one
   stripe, and two chunks of the region then landed on the same bytes of
   that sub. It is refused with `MEM_SPACE/BAD_REGION` now.
+- README: the typedefs are `ovip_bytestream` and `ovip_bitstream` (renamed
+  in 0.2.0), the word of `ovip_mem` is 4 bytes and fixed (`WORD_SIZE` is
+  not a class parameter), and `ovip_common_macros.sv` is in the contents.
 
 ## [0.5.0] -- 2026-10-26
 
