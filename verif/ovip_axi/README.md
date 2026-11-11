@@ -63,6 +63,8 @@ Each value sets the *physical wire width* of a channel signal in the interface. 
 | `OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS` | undefined (checks ON) | Define to opt out of the monitor's X/Z assertions and signal-stability checks. The checks are on by default because the protocol violations they catch (X's on a sampled signal, `*valid` deasserted before `*ready`, AxLEN changing mid-handshake, ...) are almost always real bugs. Disable only for early DUT bringup or when the simulation cost is unacceptable. |
 | `OVIP_AXI_INCLUDE_USER_DEFINES` | undefined (off) | When defined, the VIP `` `include ``s `ovip_axi_user_defines.sv` from your include path, so you can stash project-local defines/macros without touching the VIP. |
 
+The X/Z check and the stability check skip the data bytes that AXI leaves undefined: a WDATA byte whose WSTRB bit is low, and an RDATA byte lane that a narrow or unaligned beat does not use (see [Bytes under a low strobe](#bytes-under-a-low-strobe) and [Lanes a read beat does not use](#lanes-a-read-beat-does-not-use)). A DUT may leave an X there, and may change the value under VALID. `cfg.check_undefined_data_lanes = 1` (a config bit of the agent, default `0`) makes both checks cover the whole data bus.
+
 ### Randomization Limits
 
 Soft upper bounds applied to the **delay** fields of `ovip_axi_trans` so a bare `tr.randomize()` doesn't generate huge timing gaps out of the box. None of these are spec-mandated maximums -- they exist purely to make the default random distribution comfortable. Because the underlying constraints are `soft`, a per-call `with { ... }` clause silently overrides them; to change the default globally, redefine the macro at compile time.

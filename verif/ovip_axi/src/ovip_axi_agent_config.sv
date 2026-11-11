@@ -73,6 +73,12 @@ class ovip_axi_agent_config extends uvm_object;
 	// Off by default.
 	bit randomize_unused_rdata = 0;
 
+	// Monitor. AXI leaves a WDATA byte whose WSTRB bit is low undefined, and an
+	// RDATA byte lane that a narrow or unaligned beat does not use. The X/Z
+	// check and the stability check of the monitor skip these bytes. When set,
+	// both checks cover the whole data bus. Off by default.
+	bit check_undefined_data_lanes = 0;
+
 	// Master and slave. AXI leaves a channel's payload undefined while its VALID
 	// is low. When set, the driver puts random values on it (AW, W and AR at a
 	// master; B and R at a slave) at reset and after every handshake, instead

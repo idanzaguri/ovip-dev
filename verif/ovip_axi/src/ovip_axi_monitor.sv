@@ -121,6 +121,10 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 		extern virtual task b_channel_signal_stability_check();
 		extern virtual task ar_channel_signal_stability_check();
 		extern virtual task r_channel_signal_stability_check();
+
+		// The byte lanes of WDATA and RDATA that these checks cover
+		extern virtual function ovip_axi_data_t wdata_lanes_to_check(ovip_axi_strb_t strb);
+		extern virtual function ovip_axi_data_t rdata_lanes_to_check();
 	`else
 		virtual function void check_xz_write_address() ; endfunction
 		virtual function void check_xz_write_data()    ; endfunction
@@ -947,8 +951,9 @@ task ovip_axi_monitor::raddr_phase_monitor();
 		tr.valid_address_phase = 1;
 
 		tr.is_narrow_transfer = (2**tr.size != int'(cfg.bus_width));
-		if(cfg.auto_byte_lanes_alignment)
-			tr.calculate_transfer_starting_byte_lane();
+		// Also without auto_byte_lanes_alignment: the X/Z check and the
+		// stability check of RDATA need the lanes of every beat.
+		tr.calculate_transfer_starting_byte_lane();
 
 
 		outstanding_rd_trans[tr.id].push_back(tr);

@@ -19,6 +19,14 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- VIP
 
+- The X/Z check and the stability check of the monitor skip the data bytes
+  that AXI leaves undefined: a WDATA byte whose WSTRB bit is low, and an
+  RDATA byte lane that the read beat does not use. Both checks covered the
+  whole data bus, so a DUT that leaves an X under a low strobe or on an
+  unused lane failed, and the only way out was
+  `OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS`, which removes every
+  payload check. The new `cfg.check_undefined_data_lanes` (default `0`)
+  brings the whole-bus checks back: a bench that wants them sets it to `1`.
 - The four phase time stamps of `ovip_axi_trans` (`addr_phase_time`,
   `data_phase_begin_time`, `data_phase_time`, `resp_phase_time`) are
   `realtime` and the monitor fills them from `$realtime`. They were `time`,
@@ -57,7 +65,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_monitor_checks_test`: scripted traffic on two passive agents
   with the tags `M` and `S`, for the checks of the monitor that the VIP's
   own drivers do not reach. Every expected error names its monitor by the
-  tag in the message ID.
+  tag in the message ID. It also changes an undefined and a defined byte of
+  a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
+  at 1.
 
 ### Changed -- testbench
 
@@ -69,6 +79,10 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_xz_test` runs on AXI3, where it ran on AXI4, and forces an X on
   WID too. `ovip_axi_signal_stability_test` sets AXI3, which was its
   default, and expects the WID change of its W block.
+- `ovip_axi_xz_test` sets `check_undefined_data_lanes` for its write part,
+  whose X is on a WDATA byte with an X strobe. Its new last part puts an X
+  on an unstrobed WDATA byte and on an unused RDATA lane: no error by
+  default, one error each with the bit set.
 - `ovip_mem_test`: on EDA Playground (the bundle's `eda_tb.sv` defines
   `OVIP_EDA_PLAYGROUND`) the write_bytestream benchmark runs rounds for 15 s
   of wall time instead of the 1000 rounds that ran past the site's runtime

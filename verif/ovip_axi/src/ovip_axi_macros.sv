@@ -34,4 +34,11 @@ begin\
 		`uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, $sformatf("Signal %s was changed before being sampled!",`"name`"))\
 end
 
+// The same for a data bus, on the byte lanes that the mask `lanes` selects.
+`define OVIP_AXI_MON_DATA_STABILITY_CHECK(field, lanes, name)\
+begin\
+	if((sampling_array[0].field ^ sampling_array[1].field) & (lanes))\
+		`uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, $sformatf("Signal %s was changed before being sampled!",`"name`"))\
+end
+
 `endif

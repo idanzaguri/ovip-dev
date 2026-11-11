@@ -44,6 +44,12 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 		master_cfg.arqos_en     = 1;  slave_cfg.arqos_en     = 1;
 		master_cfg.arregion_en  = 1;  slave_cfg.arregion_en  = 1;
 
+		// The X/Z check on the whole data bus: the write part below puts its X
+		// on a WDATA byte whose WSTRB bit is X too, so the byte is not a
+		// strobed one. The last part of the test clears and sets this bit.
+		master_cfg.check_undefined_data_lanes = 1;
+		slave_cfg.check_undefined_data_lanes  = 1;
+
 	endfunction : build_phase
 
 	task main_phase(uvm_phase phase);
@@ -247,6 +253,41 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 			foreach(custom_report_server.expected_errors[ii]) $display(custom_report_server.expected_errors[ii]);
 			assert(custom_report_server.expected_errors.size() == 0);
 
+		end
+
+		// The undefined bytes of the data buses. A write and a read of one
+		// byte at lane 0, with an X on lane 3 of WDATA and of RDATA: WSTRB is
+		// low there, and the read beat does not use that lane. By default the
+		// monitors skip these bytes. With cfg.check_undefined_data_lanes they
+		// report the X: the slave monitor on WDATA, the master monitor on RDATA.
+		for(int whole_bus=0; whole_bus<2; whole_bus++)
+		begin
+			ovip_axi_simple_wr_bursts_seq wr_seq = ovip_axi_simple_wr_bursts_seq::type_id::create("wr_seq");
+			ovip_axi_simple_rd_bursts_seq rd_seq = ovip_axi_simple_rd_bursts_seq::type_id::create("rd_seq");
+			`uvm_info("TEST/UNDEFINED_LANES", $sformatf("------------ check_undefined_data_lanes = %0d ------------",whole_bus),UVM_LOW)
+			master_cfg.check_undefined_data_lanes = whole_bus;
+			slave_cfg.check_undefined_data_lanes  = whole_bus;
+			wr_seq.num_trans = 1;
+			wr_seq.addr.push_back('h100);
+			wr_seq.size.push_back(OVIP_AXI_SIZE_1B);
+			rd_seq.num_trans = 1;
+			rd_seq.addr.push_back('h100);
+			rd_seq.size.push_back(OVIP_AXI_SIZE_1B);
+			#10ns;
+			assert(uvm_hdl_force("tb.wdata[31]", 1'bx));
+			assert(uvm_hdl_force("tb.rdata[31]", 1'bx));
+			if(whole_bus)
+			begin
+				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal WDATA contains X's or Z's");
+				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RDATA contains X's or Z's");
+			end
+			#10ns;
+			wr_seq.start(master_agent.sqr);
+			rd_seq.start(master_agent.sqr);
+			assert(uvm_hdl_release("tb.wdata[31]"));
+			assert(uvm_hdl_release("tb.rdata[31]"));
+			foreach(custom_report_server.expected_errors[ii]) $display(custom_report_server.expected_errors[ii]);
+			assert(custom_report_server.expected_errors.size() == 0);
 		end
 
 		#10ns;

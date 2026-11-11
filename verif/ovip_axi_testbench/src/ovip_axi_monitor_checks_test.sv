@@ -227,6 +227,55 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("message tags");
 	endtask : scen_message_tags
 
+	// The stability check of WDATA and RDATA covers the defined bytes: the
+	// WDATA bytes whose WSTRB bit is high, and the RDATA lanes that the beat
+	// uses. With cfg.check_undefined_data_lanes it covers the whole bus.
+	task scen_undefined_data_lanes();
+		for(int whole_bus = 0; whole_bus < 2; whole_bus++)
+		begin
+			master_cfg.check_undefined_data_lanes = whole_bus;
+			slave_cfg.check_undefined_data_lanes  = whole_bus;
+
+			// A write beat with WSTRB 0x01 waits for WREADY. First byte 3
+			// changes, which has a low strobe, then byte 0.
+			if(whole_bus) expect_error("AXI_MON/STABILITY_CHECK\\] Signal WDATA was changed before being sampled");
+			aw(1, 'h100);
+			set_w(1, 'h11223344, 'h01, 1);
+			master_vif.master_cb.wvalid <= 1;
+			cyc();
+			master_vif.master_cb.wdata <= 'h55223344;
+			cyc(2);
+			expect_error("AXI_MON/STABILITY_CHECK\\] Signal WDATA was changed before being sampled");
+			master_vif.master_cb.wdata <= 'h55223366;
+			cyc();
+			slave_vif.slave_cb.wready <= 1;
+			cyc();
+			master_vif.master_cb.wvalid <= 0;
+			slave_vif.slave_cb.wready   <= 0;
+			b(1);
+
+			// A read beat of one byte at lane 0 waits for RREADY. First lane 3
+			// changes, which the beat does not use, then lane 0.
+			if(whole_bus) expect_error("AXI_MON/STABILITY_CHECK\\] Signal RDATA was changed before being sampled");
+			ar(2, 'h100, 0, OVIP_AXI_SIZE_1B);
+			set_r(2, 'h11223344, 1);
+			slave_vif.slave_cb.rvalid <= 1;
+			cyc();
+			slave_vif.slave_cb.rdata <= 'h55223344;
+			cyc(2);
+			expect_error("AXI_MON/STABILITY_CHECK\\] Signal RDATA was changed before being sampled");
+			slave_vif.slave_cb.rdata <= 'h55223366;
+			cyc();
+			master_vif.master_cb.rready <= 1;
+			cyc();
+			slave_vif.slave_cb.rvalid   <= 0;
+			master_vif.master_cb.rready <= 0;
+			scenario_end($sformatf("undefined data lanes, check_undefined_data_lanes = %0d", whole_bus));
+		end
+		master_cfg.check_undefined_data_lanes = 0;
+		slave_cfg.check_undefined_data_lanes  = 0;
+	endtask : scen_undefined_data_lanes
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -248,6 +297,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		cyc(10); // past the reset of tb.sv
 
 		scen_message_tags();
+		scen_undefined_data_lanes();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
