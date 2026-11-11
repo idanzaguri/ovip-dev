@@ -892,19 +892,45 @@ endtask : wdata_phase_monitor
 
 
 task ovip_axi_monitor::bresp_phase_monitor();
+	// 1 when the B transfer on the bus was tested against its write. A transfer
+	// starts on the first cycle with BVALID high and ends with its handshake.
+	bit transfer_checked = 0;
+
 	forever
 	begin
 		ovip_axi_id_t id;
 		ovip_axi_trans tr;
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.bvalid & vif.monitor_cb.bready);
-		id = vif.monitor_cb.bid & WR_ID_MASK;
+		bit write_is_done;
 
-
-		if(!wr_trans_waiting_for_response.exists(id) || wr_trans_waiting_for_response[id].size() == 0)
+		@(vif.monitor_cb);
+		if((vif.monitor_cb.aresetn & vif.monitor_cb.bvalid) !== 1'b1)
 		begin
-			`uvm_error({MESSAGE_TAG, "AXI_MON/BRESP"}, $sformatf("Unexpected BRESP: write response for ID 0x%0x with no matching outstanding write request.", id))
+			transfer_checked = 0;
 			continue;
 		end
+		id = vif.monitor_cb.bid & WR_ID_MASK;
+
+		// The response is for the oldest write of this ID that waits for one.
+		// BVALID may be high only after the AW handshake and the last W
+		// handshake of that write (spec A3.3.1), so both are on an earlier
+		// clock edge: a write that completed on this edge does not count.
+		write_is_done = wr_trans_waiting_for_response.exists(id) && wr_trans_waiting_for_response[id].size() != 0
+			&& wr_trans_waiting_for_response[id][0].addr_phase_time < $realtime
+			&& wr_trans_waiting_for_response[id][0].data_phase_time < $realtime;
+
+		if(!transfer_checked)
+		begin
+			transfer_checked = 1;
+			if(!write_is_done)
+				`uvm_error({MESSAGE_TAG, "AXI_MON/BRESP"}, $sformatf("BVALID is high for ID 0x%0x, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge (spec A3.3.1).", id))
+		end
+
+		if(vif.monitor_cb.bready !== 1'b1) continue;
+		transfer_checked = 0;
+
+		// A response that no write was ready for is dropped. It was reported
+		// when its BVALID rose.
+		if(!write_is_done) continue;
 
 		// The response ends a write that was counted: one less is outstanding.
 		// A response with no write ended nothing.
@@ -975,20 +1001,43 @@ endtask : raddr_phase_monitor
 
 task ovip_axi_monitor::rdata_phase_monitor();
 	bit rd_interleaved_ids[ovip_axi_id_t];
+	// 1 when the R beat on the bus was tested against its read. A beat starts
+	// on the first cycle with RVALID high and ends with its handshake.
+	bit transfer_checked = 0;
 
 	forever
 	begin
 		ovip_axi_trans tr;
 		ovip_axi_id_t id;
+		bit read_is_open;
 
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.rvalid & vif.monitor_cb.rready);
-		id = vif.monitor_cb.rid & RD_ID_MASK;
-
-		if(!outstanding_rd_trans.exists(id) || outstanding_rd_trans[id].size() == 0)
+		@(vif.monitor_cb);
+		if((vif.monitor_cb.aresetn & vif.monitor_cb.rvalid) !== 1'b1)
 		begin
-			`uvm_error({MESSAGE_TAG, "AXI_MON/RDATA"}, "Data phase encountered without a corresponding address phase. Ignoring this beat.")
+			transfer_checked = 0;
 			continue;
 		end
+		id = vif.monitor_cb.rid & RD_ID_MASK;
+
+		// The beat is for the oldest read of this ID. RVALID may be high only
+		// after the AR handshake of that read (spec A3.3.1), so the handshake
+		// is on an earlier clock edge: an AR taken on this edge does not count.
+		read_is_open = outstanding_rd_trans.exists(id) && outstanding_rd_trans[id].size() != 0
+			&& outstanding_rd_trans[id][0].addr_phase_time < $realtime;
+
+		if(!transfer_checked)
+		begin
+			transfer_checked = 1;
+			if(!read_is_open)
+				`uvm_error({MESSAGE_TAG, "AXI_MON/RDATA"}, $sformatf("RVALID is high for ID 0x%0x, and no read with this ID had its AR accepted on an earlier clock edge (spec A3.3.1).", id))
+		end
+
+		if(vif.monitor_cb.rready !== 1'b1) continue;
+		transfer_checked = 0;
+
+		// A beat that no read was open for is dropped. It was reported when
+		// its RVALID rose.
+		if(!read_is_open) continue;
 
 		//
 		// Interleave and out-of-order checks

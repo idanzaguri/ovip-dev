@@ -166,6 +166,8 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal BUSER was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal BRESP was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*BVALID was de-asserted before the transfer was sampled");
+			// no write waits for this response
+			custom_report_server.expected_errors.push_back("AXI_MON.BRESP.*BVALID is high for ID 0x1, and no write with this ID");
 		end
 
 
@@ -251,6 +253,8 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal RLAST was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal RLAST was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*RVALID was de-asserted before the transfer was sampled");
+			// no read is open for this beat
+			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*RVALID is high for ID 0x1, and no read with this ID");
 		end
 
 

@@ -297,6 +297,14 @@ data-before-address writes (`data_start_event == OVIP_AXI_DATA_START_EV_BEFORE_A
 such a write is counted as soon as its **data** phase opens it -- not only once its
 address arrives -- so the limit reflects work that is genuinely in flight on the bus.
 
+## Monitor Checks
+
+Beside the X/Z check and the stability check, the monitor tests the traffic against rules of the protocol and reports a violation as a `UVM_ERROR` with an `AXI_MON/...` message ID. This section describes the checks whose rule needs more than the message says.
+
+### Responses and the handshakes they depend on
+
+A slave may assert BVALID only after the AW handshake and the last W handshake of the write, and RVALID only after the AR handshake of the read (spec A3.3.1). The monitor tests this on the first clock edge where BVALID or RVALID is high: the handshakes must be on an earlier edge. A VALID that is high too early is reported as `AXI_MON/BRESP` or `AXI_MON/RDATA`, also when its own handshake comes late enough. A response or a read beat that is accepted with no such write or read behind it is dropped.
+
 ## Transaction Logging
 
 Each agent can write a human-readable log of every completed transaction to a

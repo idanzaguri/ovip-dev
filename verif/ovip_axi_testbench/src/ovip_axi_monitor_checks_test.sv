@@ -284,7 +284,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		// error of the response, and no OUTSTANDING_EXCEED on the traffic after it
 		master_cfg.num_outstanding_wr_transactions = 4;
 		slave_cfg.num_outstanding_wr_transactions  = 4;
-		expect_error("AXI_MON/BRESP\\] Unexpected BRESP: write response for ID 0x5 with no matching outstanding write request");
+		expect_error("AXI_MON/BRESP\\] BVALID is high for ID 0x5, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge");
 		b(5);
 		cyc(2);
 		ar(2, 'h100);
@@ -346,6 +346,77 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("beat count, data before address");
 	endtask : scen_beat_count
 
+	// BVALID and RVALID against the handshakes they depend on (spec A3.3.1).
+	// A VALID that is high too early is reported on its first cycle, also
+	// when its handshake comes late enough. A response on the clock edge
+	// after the handshake it depends on is legal.
+	task scen_early_response();
+		// BVALID rises two cycles before the WLAST handshake. The B handshake is after it.
+		expect_error("AXI_MON/BRESP\\] BVALID is high for ID 0x1, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge");
+		aw(1, 'h100);
+		set_w(1, 'h1, 'hFF, 1);
+		master_vif.master_cb.wvalid <= 1;
+		set_b(1);
+		slave_vif.slave_cb.bvalid <= 1;
+		cyc(2);
+		slave_vif.slave_cb.wready <= 1;
+		cyc();
+		master_vif.master_cb.wvalid <= 0;
+		slave_vif.slave_cb.wready   <= 0;
+		master_vif.master_cb.bready <= 1;
+		cyc();
+		slave_vif.slave_cb.bvalid   <= 0;
+		master_vif.master_cb.bready <= 0;
+		scenario_end("BVALID before the last W beat");
+
+		// RVALID rises two cycles before the AR handshake. The R handshake is after it.
+		expect_error("AXI_MON/RDATA\\] RVALID is high for ID 0x2, and no read with this ID had its AR accepted on an earlier clock edge");
+		set_r(2, 'h1, 1);
+		slave_vif.slave_cb.rvalid <= 1;
+		cyc(2);
+		ar(2, 'h100);
+		master_vif.master_cb.rready <= 1;
+		cyc();
+		slave_vif.slave_cb.rvalid   <= 0;
+		master_vif.master_cb.rready <= 0;
+		scenario_end("RVALID before the AR handshake");
+
+		// The B handshake on the clock edge of the WLAST handshake: an error,
+		// and the response is dropped. A second response, one cycle later,
+		// ends the write.
+		expect_error("AXI_MON/BRESP\\] BVALID is high for ID 0x1, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge");
+		aw(1, 'h100);
+		fork
+			w(1, 'h1, 'hFF, 1);
+			b(1);
+		join
+		b(1);
+		scenario_end("B handshake on the edge of the last W beat");
+
+		// The R handshake on the clock edge of the AR handshake: an error,
+		// and the beat is dropped. A second beat, one cycle later, ends the read.
+		expect_error("AXI_MON/RDATA\\] RVALID is high for ID 0x2, and no read with this ID had its AR accepted on an earlier clock edge");
+		fork
+			ar(2, 'h100);
+			r(2, 'h1, 1);
+		join
+		r(2, 'h1, 1);
+		scenario_end("R handshake on the edge of the AR handshake");
+
+		// Legal: BVALID and RVALID high on the first clock edge after the
+		// handshake they depend on, with the data before the address too.
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		w(1, 'h2, 'hFF, 1);
+		aw(1, 'h200);
+		b(1);
+		ar(2, 'h100, 1);
+		r(2, 'h1, 0);
+		r(2, 'h2, 1);
+		scenario_end("responses right after their handshakes");
+	endtask : scen_early_response
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -370,6 +441,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scen_undefined_data_lanes();
 		scen_outstanding_count();
 		scen_beat_count();
+		scen_early_response();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);

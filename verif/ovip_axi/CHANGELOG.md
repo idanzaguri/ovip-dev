@@ -19,6 +19,18 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- VIP
 
+- The monitor tests BVALID and RVALID against the handshakes they depend
+  on (spec A3.3.1) on the first clock edge where they are high. It tested
+  them at their own handshake, so a BVALID before the last W handshake, and
+  an RVALID before the AR handshake, passed when the response was accepted
+  late enough. The handshakes must be on an earlier edge: a response on the
+  edge of the handshake it depends on is an error, where the result
+  depended on the order of the monitor's threads. The texts of
+  `AXI_MON/BRESP` and `AXI_MON/RDATA` changed with it: "Unexpected BRESP:
+  ..." and "Data phase encountered without a corresponding address phase"
+  are now "BVALID is high for ID ..., and no write with this ID ..." and
+  "RVALID is high for ID ..., and no read with this ID ...". A bench that
+  matches the old texts has to match the new ones.
 - The X/Z check and the stability check of the monitor skip the data bytes
   that AXI leaves undefined: a WDATA byte whose WSTRB bit is low, and an
   RDATA byte lane that the read beat does not use. Both checks covered the
@@ -100,6 +112,9 @@ breaks are called out explicitly in their changelog entry.
   whose X is on a WDATA byte with an X strobe. Its new last part puts an X
   on an unstrobed WDATA byte and on an unused RDATA lane: no error by
   default, one error each with the bit set.
+- `ovip_axi_signal_stability_test` expects the `AXI_MON/BRESP` and
+  `AXI_MON/RDATA` error of its B block and of its second R block, which
+  raise BVALID and RVALID with no write and no read.
 - `ovip_axi_bad_dba_test` and `ovip_axi_data_before_address_test` expect
   the real transfer count in the `AXI_MON/AWLEN_MISMATCH` text (11 and 10,
   where they expected 10 and 9).
