@@ -385,7 +385,7 @@ task ovip_axi_monitor::check_outstanding();
 
 	if(num_outstanding_rd+num_outstanding_wr > cfg.num_outstanding_transactions && cfg.num_outstanding_transactions)
 		`uvm_error({MESSAGE_TAG ,"AXI_MON/OUTSTANDING_EXCEED"}, $sformatf("Total number of outstanding transactions (%0d) exceeded the configured limit (%0d)",
-			num_outstanding_rd+num_outstanding_wr, cfg.num_outstanding_rd_transactions))
+			num_outstanding_rd+num_outstanding_wr, cfg.num_outstanding_transactions))
 
 endtask : check_outstanding
 
@@ -894,7 +894,6 @@ task ovip_axi_monitor::bresp_phase_monitor();
 		ovip_axi_id_t id;
 		ovip_axi_trans tr;
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn & vif.monitor_cb.bvalid & vif.monitor_cb.bready);
-		--num_outstanding_wr;
 		id = vif.monitor_cb.bid & WR_ID_MASK;
 
 
@@ -903,6 +902,10 @@ task ovip_axi_monitor::bresp_phase_monitor();
 			`uvm_error({MESSAGE_TAG, "AXI_MON/BRESP"}, $sformatf("Unexpected BRESP: write response for ID 0x%0x with no matching outstanding write request.", id))
 			continue;
 		end
+
+		// The response ends a write that was counted: one less is outstanding.
+		// A response with no write ended nothing.
+		--num_outstanding_wr;
 
 		// Check for out-of-order depth.
 		begin

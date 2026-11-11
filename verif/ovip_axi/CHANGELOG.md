@@ -56,6 +56,12 @@ breaks are called out explicitly in their changelog entry.
   a beat that is not the last was not reported, and the X was stored as
   OKAY. After one stalled SLVERR beat a later change was not reported, and
   after one real change every later stalled last beat was reported twice.
+- The monitor counts an outstanding write down only when its response
+  matched a write. A BRESP with no write took the count below zero, and
+  with `num_outstanding_wr_transactions` set every later address was
+  reported as `AXI_MON/OUTSTANDING_EXCEED` with 4294967295 writes. The
+  message of the total limit prints `num_outstanding_transactions`, where
+  it printed `num_outstanding_rd_transactions`.
 
 ### Added -- testbench
 

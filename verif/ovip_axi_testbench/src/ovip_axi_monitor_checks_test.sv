@@ -276,6 +276,44 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		slave_cfg.check_undefined_data_lanes  = 0;
 	endtask : scen_undefined_data_lanes
 
+	// The count of outstanding writes after a write response that no write
+	// asked for, and the limit that the total-limit message prints. The test
+	// sets the limits of the two monitors while it runs.
+	task scen_outstanding_count();
+		// a BRESP with no write, while a limit of 4 writes is set: the one
+		// error of the response, and no OUTSTANDING_EXCEED on the traffic after it
+		master_cfg.num_outstanding_wr_transactions = 4;
+		slave_cfg.num_outstanding_wr_transactions  = 4;
+		expect_error("AXI_MON/BRESP\\] Unexpected BRESP: write response for ID 0x5 with no matching outstanding write request");
+		b(5);
+		cyc(2);
+		ar(2, 'h100);
+		r(2, 'h1, 1);
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		scenario_end("outstanding count after an unexpected BRESP");
+		master_cfg.num_outstanding_wr_transactions = 0;
+		slave_cfg.num_outstanding_wr_transactions  = 0;
+
+		// two reads outstanding, with a total limit of 1 and a read limit of 7:
+		// the message names the total limit
+		master_cfg.num_outstanding_transactions    = 1;
+		slave_cfg.num_outstanding_transactions     = 1;
+		master_cfg.num_outstanding_rd_transactions = 7;
+		slave_cfg.num_outstanding_rd_transactions  = 7;
+		expect_error("AXI_MON/OUTSTANDING_EXCEED\\] Total number of outstanding transactions \\(2\\) exceeded the configured limit \\(1\\)");
+		ar(1, 'h100);
+		ar(2, 'h200);
+		r(1, 'h1, 1);
+		r(2, 'h2, 1);
+		scenario_end("total limit in the message");
+		master_cfg.num_outstanding_transactions    = 0;
+		slave_cfg.num_outstanding_transactions     = 0;
+		master_cfg.num_outstanding_rd_transactions = 0;
+		slave_cfg.num_outstanding_rd_transactions  = 0;
+	endtask : scen_outstanding_count
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -298,6 +336,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 
 		scen_message_tags();
 		scen_undefined_data_lanes();
+		scen_outstanding_count();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
