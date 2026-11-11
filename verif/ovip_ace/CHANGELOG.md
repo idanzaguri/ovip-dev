@@ -175,6 +175,11 @@ breaks are called out explicitly in their changelog entry.
   `broadcast_inner_en`, `broadcast_outer_en` and `broadcast_cache_maint_en`
   of `ovip_ace_agent_config`, and `expected_start_state`,
   `expected_end_state` and `state_hint_valid` of `ovip_ace_trans`.
+- README: the factory type override that `ovip_ace_agent` sets, from
+  `ovip_axi_trans` to `ovip_ace_trans`, is global, and the README did not
+  say so. A plain `ovip_axi` agent in the same test gets `ovip_ace_trans`
+  items, and an override of `ovip_axi_trans` that the test set earlier is
+  replaced. The code is unchanged.
 
 ## [0.1.2] -- 2026-10-26
 

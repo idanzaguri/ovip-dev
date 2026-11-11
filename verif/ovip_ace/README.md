@@ -63,6 +63,24 @@ export OVIP_ROOT=/path/to/ovip
 
 See [`ovip_ace.f`](ovip_ace.f) for the VCS / Xcelium invocations.
 
+### ACE and plain AXI agents in one test
+
+`ovip_ace_agent::build_phase` sets a UVM factory type override from
+`ovip_axi_trans` to `ovip_ace_trans`. The VIP needs it: the `ovip_axi` code
+that it inherits creates the items it works on (the copy of each request
+that the monitor hands to the slave sequence, the copies of the scoreboard),
+and each must be an `ovip_ace_trans` to keep the ACE fields.
+
+The override is global. It is not limited to the ACE agent:
+
+- A plain `ovip_axi` agent in the same test gets `ovip_ace_trans` items too,
+  from its monitor and in its slave sequence. Their ACE fields stay at the
+  default values and the AXI fields work as usual.
+- A type override of `ovip_axi_trans` that the test set before the agent was
+  built is replaced.
+- Every ACE agent after the first prints the UVM note `[TPREGR]` when it sets
+  the override again.
+
 ## Profiles
 
 - **`OVIP_ACE_PROFILE_ACE`** -- the full spec: snoop channels, RACK/WACK,
