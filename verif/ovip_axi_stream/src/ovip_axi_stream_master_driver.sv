@@ -143,8 +143,7 @@ endtask : drive_packet
 
 function void ovip_axi_stream_master_driver::drive_beat(ovip_axi_stream_trans tr, int beat_index, bit is_last);
 	// SV bit-slice ranges must be constant, so we drive the full-MAX-width
-	// signals each beat. Unused bits sit at zero (or all-ones for the
-	// "missing TKEEP/TSTRB defaults to HIGH" case); the receiver ignores
+	// signals each beat. Unused bits sit at zero; the receiver ignores
 	// everything above its configured width.
 	ovip_axi_stream_data_t data_wire;
 	ovip_axi_stream_keep_t keep_wire;
@@ -156,19 +155,21 @@ function void ovip_axi_stream_master_driver::drive_beat(ovip_axi_stream_trans tr
 	data_wire = (cfg.tdata_width > 0) ? tr.data_beats[beat_index] : '0;
 	vif.master_cb.tdata <= data_wire;
 
+	// Default: when the trans hasn't supplied TKEEP for this beat, or TKEEP
+	// is absent, it is all-ones across the live byte lanes (spec section
+	// 3.1.2, "TKEEP defaults to all bits HIGH").
+	keep_wire = (ovip_axi_stream_keep_t'(1) << cfg.tdata_width) - 1;
 	if(cfg.tkeep_en)
 	begin
-		// Default: when the trans hasn't supplied TKEEP for this beat, drive
-		// all-ones across the live byte lanes (matches the spec's "TKEEP
-		// absent -> default HIGH" rule).
-		keep_wire = (beat_index < tr.keep_beats.size()) ? tr.keep_beats[beat_index]
-		                                                : (ovip_axi_stream_keep_t'(1) << cfg.tdata_width) - 1;
+		if(beat_index < tr.keep_beats.size()) keep_wire = tr.keep_beats[beat_index];
 		vif.master_cb.tkeep <= keep_wire;
 	end
 	if(cfg.tstrb_en)
 	begin
-		strb_wire = (beat_index < tr.strb_beats.size()) ? tr.strb_beats[beat_index]
-		                                                : (ovip_axi_stream_strb_t'(1) << cfg.tdata_width) - 1;
+		// Default: when the trans hasn't supplied TSTRB for this beat, TSTRB
+		// equals the TKEEP of the beat (spec section 3.1.2, "TSTRB = TKEEP"),
+		// so a null byte never gets the reserved TKEEP=0 TSTRB=1 combination.
+		strb_wire = (beat_index < tr.strb_beats.size()) ? tr.strb_beats[beat_index] : keep_wire;
 		vif.master_cb.tstrb <= strb_wire;
 	end
 

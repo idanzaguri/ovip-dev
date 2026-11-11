@@ -1,6 +1,36 @@
 `ifndef OVIP_AXI_STREAM_BASE_TEST__SV
 `define OVIP_AXI_STREAM_BASE_TEST__SV
 
+// Keeps every packet a monitor publishes, in order.
+class ovip_axi_stream_packet_log extends uvm_subscriber#(ovip_axi_stream_trans);
+	`uvm_component_utils(ovip_axi_stream_packet_log)
+	ovip_axi_stream_trans q[$];
+
+	function new(string name = "ovip_axi_stream_packet_log", uvm_component parent = null);
+		super.new(name, parent);
+	endfunction
+
+	function void write(ovip_axi_stream_trans t);
+		q.push_back(t);
+	endfunction
+endclass : ovip_axi_stream_packet_log
+
+
+// Sends the items of `items`, in order.
+class ovip_axi_stream_items_seq extends ovip_axi_stream_base_master_sequence;
+	`uvm_object_utils(ovip_axi_stream_items_seq)
+	ovip_axi_stream_trans items[$];
+
+	function new(string name = "ovip_axi_stream_items_seq");
+		super.new(name);
+	endfunction
+
+	virtual task body();
+		foreach(items[ii]) send(items[ii]);
+	endtask
+endclass : ovip_axi_stream_items_seq
+
+
 // Common base for every ovip_axi_stream test:
 //   - builds one transmitter agent (`tx_agent`) and one receiver agent
 //     (`rx_agent`), both default ACTIVE; subclasses override via
@@ -9,6 +39,8 @@
 //     register expected errors via custom_report_server.expected_errors
 //   - reports every expected error that never fired as a UVM_ERROR at
 //     final_phase
+//   - keeps the packets each monitor publishes in `tx_log.q` and `rx_log.q`
+//   - send_items() sends a queue of items on the transmitter's sequencer
 //   - with the transmitter agent passive, the test is the transmitter: it
 //     drives the wires through master_cb with wire_idle() and
 //     wire_transfer(), for traffic the master driver cannot produce
@@ -21,6 +53,9 @@ class ovip_axi_stream_base_test extends uvm_test;
 
 	ovip_axi_stream_agent tx_agent;
 	ovip_axi_stream_agent rx_agent;
+
+	ovip_axi_stream_packet_log tx_log;
+	ovip_axi_stream_packet_log rx_log;
 
 	virtual ovip_axi_stream_agent_if tx_vif;
 	virtual ovip_axi_stream_agent_if rx_vif;
@@ -65,6 +100,9 @@ class ovip_axi_stream_base_test extends uvm_test;
 		rx_agent = ovip_axi_stream_agent::type_id::create("rx_agent", this);
 		rx_agent.cfg = rx_cfg;
 
+		tx_log = ovip_axi_stream_packet_log::type_id::create("tx_log", this);
+		rx_log = ovip_axi_stream_packet_log::type_id::create("rx_log", this);
+
 		custom_report_server = new;
 		custom_report_server.in_order = 1;
 		uvm_report_server::set_server(custom_report_server);
@@ -74,6 +112,8 @@ class ovip_axi_stream_base_test extends uvm_test;
 		super.connect_phase(phase);
 		tx_vif = tx_agent.mon.vif;
 		rx_vif = rx_agent.mon.vif;
+		tx_agent.mon.analysis_port.connect(tx_log.analysis_export);
+		rx_agent.mon.analysis_port.connect(rx_log.analysis_export);
 	endfunction : connect_phase
 
 	task reset_phase(uvm_phase phase);
@@ -81,6 +121,14 @@ class ovip_axi_stream_base_test extends uvm_test;
 		phase.raise_objection(this);
 		@(posedge tx_agent.mon.vif.aresetn);
 		phase.drop_objection(this);
+	endtask
+
+	// Sends the items on the transmitter's sequencer and returns when the
+	// driver has completed the last one.
+	task send_items(ovip_axi_stream_trans items[$]);
+		ovip_axi_stream_items_seq seq = ovip_axi_stream_items_seq::type_id::create("items_seq");
+		seq.items = items;
+		seq.start(tx_agent.master_sqr);
 	endtask
 
 	// A passive transmitter agent has no driver, so TVALID is LOW from time 0

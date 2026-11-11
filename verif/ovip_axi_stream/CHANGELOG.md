@@ -29,6 +29,12 @@ breaks are called out explicitly in their changelog entry.
   open packet per TID and TDEST pair now (one for the channel when neither
   `tid_en` nor `tdest_en` is set), and a reset drops them all. The master
   driver still sends one item as one packet: it does not interleave.
+- With `tstrb_en` set, the master driver drove TSTRB all HIGH for a beat
+  that the item has no `strb_beats` entry for. An item with `keep_beats`
+  only and a null byte in it went out with the reserved TKEEP=0 TSTRB=1
+  combination and the monitor reported `AXIS_MON/BYTE_QUAL`. The driver
+  now drives TSTRB equal to the TKEEP of that beat (spec section 3.1.2),
+  the default `get_data_bytes()` already used.
 
 ### Added -- testbench
 
@@ -40,6 +46,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_continuous_packets_test`: with `continuous_packets = 1`,
   packets in a row give no error and interleaved packets give
   `AXIS_MON/PKT_SCOPE`.
+- `ovip_axi_stream_byte_qual_default_test`: the TKEEP and TSTRB the master
+  driver drives for items with `keep_beats` only, with no qualifier queue
+  and with both queues.
 
 ## [0.2.0] -- 2026-10-26
 

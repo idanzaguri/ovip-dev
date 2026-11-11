@@ -80,7 +80,7 @@ Per spec section 2.5.3, the four legal combinations of TKEEP and TSTRB are:
 | `0` | `0` | **Null byte** -- can be inserted/removed by the interconnect. |
 | `0` | `1` | **Reserved** -- must not be used. The monitor flags every occurrence via `AXIS_MON/BYTE_QUAL`. |
 
-When `TSTRB` is absent on the interface, the spec defines `TSTRB ≡ TKEEP` (every transported byte is a data byte). When `TKEEP` is absent, every transported byte is also a data byte. **`ovip_axi_stream_trans::get_data_bytes()`** honors both defaults.
+When `TSTRB` is absent on the interface, the spec defines `TSTRB ≡ TKEEP` (every transported byte is a data byte). When `TKEEP` is absent, every transported byte is also a data byte. **`ovip_axi_stream_trans::get_data_bytes()`** honors both defaults. The master driver uses the same defaults for a beat that the item has no `keep_beats` or `strb_beats` entry for: it drives TKEEP all HIGH, and TSTRB equal to the TKEEP of that beat.
 
 ## Packet boundaries (TLAST)
 
