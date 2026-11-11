@@ -163,6 +163,31 @@ breaks are called out explicitly in their changelog entry.
   tag in the message ID. It also changes an undefined and a defined byte of
   a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
   at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
+- `ovip_axi_trans.dropped_by_reset`: 1 on an item that the master driver
+  gave back at a reset before its transaction completed, 0 on every item
+  that completed. The driver clears it when it takes an item.
+- `ovip_axi_master_driver`: `held_items[$]`, the items the driver took from
+  the sequencer and did not give back yet. `return_item(tr)` gives a
+  completed item back and takes it off that list. `return_dropped_items()`
+  gives back the rest after a reset. `ovip_axi_base_driver` has
+  `return_dropped_items()` as an empty hook that `run_phase` calls after a
+  reset. A driver subclass that completes an item itself calls
+  `return_item(tr)` where it called `seq_item_port.put(tr)`.
+
+### Changed -- VIP
+
+- After a reset the master driver gives back every item it took from the
+  sequencer and did not complete: with `seq_item_port.put()`, with
+  `dropped_by_reset` set, one at a time, in the order it took them. Before,
+  it dropped them with no put, so a sequence in `get_response()` or
+  `wait_for_responses()` waited for ever and a bench had to kill it. Such
+  a sequence goes on now. What to do: a sequence that uses `resp` or the
+  read data of a response checks `dropped_by_reset` first. A bench that
+  starts new sequences after a reset still kills the old ones, or they go
+  on beside the new ones. `ovip_axi_bytestream_sequence::all_okay()` is 0
+  when a reset dropped one of its bursts. README "A reset while items are
+  in flight".
+
 ### Fixed -- VIP
 
 - `ovip_axi_simple_wr_bursts_seq` kept the wrong number of strobe bits on a
@@ -188,6 +213,12 @@ breaks are called out explicitly in their changelog entry.
   short beats and the bytes in the memory.
 - `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
   entry per beat complete with the bytes of the memory.
+- `ovip_axi_mid_test_reset_dropped_items_test`: a sequence with twelve
+  items in every stage of the master driver gets each one back once at a
+  reset, eleven of them with `dropped_by_reset`. It then runs traffic
+  after the release and after a second reset. A bytestream write that a
+  third reset cuts returns with `all_okay()` 0, and its bytes go through
+  afterwards.
 
 ### Changed -- testbench
 

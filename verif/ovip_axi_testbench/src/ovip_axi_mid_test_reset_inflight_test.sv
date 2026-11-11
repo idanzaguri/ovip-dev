@@ -56,8 +56,10 @@ class ovip_axi_mid_test_reset_inflight_test extends ovip_axi_mid_test_reset_test
 		// Pulse reset while both channels are in flight.
 		pulse_reset();
 
-		// The pre-reset write/read seqs are now hung in finish_item (their driver
-		// was killed by reset). Abandon them.
+		// The driver gave the pre-reset write and read back to their sequences at
+		// the reset, marked dropped_by_reset, so both sequences have returned
+		// (ovip_axi_mid_test_reset_dropped_items_test checks that). End their
+		// threads in any case.
 		disable fork;
 
 		// The slave responder is hung the same way -- kill it and start a fresh one

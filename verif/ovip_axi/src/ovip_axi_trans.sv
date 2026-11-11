@@ -26,6 +26,8 @@ class ovip_axi_trans extends uvm_sequence_item;
 	bit valid_address_phase;                   // Flag indicating whether the address phase of the transaction is valid
 	bit got_last_beat;                         // Flag indicating whether the last beat of the transaction has been received
 	bit transaction_finished;                  // Flag indicating whether the entire transaction has finished
+	bit dropped_by_reset;                      // Master sequences: 1 when a reset ended the item before its transaction completed. The master driver
+	                                           // gave it back with put(), and its response fields are not valid. 0 on every item that completed
 	uvm_event#(uvm_object) completed_ev;       // Triggered by the monitor when the transaction completes (used by the timeout watcher)
 	int burst_index;                           // Index of the current burst for the driver
 	bit is_narrow_transfer;
@@ -166,6 +168,7 @@ class ovip_axi_trans extends uvm_sequence_item;
 		got_last_beat = 0;
 		valid_address_phase = 0;
 		transaction_finished = 0;
+		dropped_by_reset = 0;
 		is_narrow_transfer = 0;
 		data_phase_started = 0;
 		monitor_error = 0;
@@ -231,6 +234,7 @@ class ovip_axi_trans extends uvm_sequence_item;
 		valid_address_phase = tr.valid_address_phase;
 		got_last_beat = tr.got_last_beat;
 		transaction_finished = tr.transaction_finished;
+		dropped_by_reset = tr.dropped_by_reset;
 		is_narrow_transfer = tr.is_narrow_transfer;
 		monitor_error = tr.monitor_error;
 		data_phase_started = tr.data_phase_started;

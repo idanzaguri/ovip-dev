@@ -18,7 +18,9 @@
 //
 // After body() returns, `trans` holds the bursts in order with what the
 // driver put back: `resp` (BRESP, or the worst RRESP), `resp_beats` on a
-// read. worst_resp() and all_okay() sum them up.
+// read. worst_resp() and all_okay() sum them up. A burst that a reset ended
+// comes back with `dropped_by_reset` set and no valid response: all_okay()
+// is then 0, and a read holds the bytes that came before the reset.
 //
 // The bursts are sent back to back and then drained, so the driver pipelines
 // them up to the agent's outstanding limit. They share `id`, which keeps the
@@ -251,7 +253,9 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 		return r;
 	endfunction : worst_resp
 
+	// 1 when every burst completed and answered OKAY
 	function bit all_okay();
+		foreach(trans[ii]) if(trans[ii].dropped_by_reset) return 0;
 		return worst_resp() == OVIP_AXI_RESP_OKAY;
 	endfunction : all_okay
 

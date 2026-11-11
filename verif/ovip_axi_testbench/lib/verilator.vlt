@@ -4,7 +4,8 @@
 // Signals the tests drive through uvm_hdl_force/uvm_hdl_release need to be
 // forceable and visible to VPI:
 //   tb.rst_n                  ovip_axi_mid_test_reset_test, ovip_axi_mid_test_reset_inflight_test,
-//                             ovip_axi_mid_test_reset_async_valid_test
+//                             ovip_axi_mid_test_reset_async_valid_test,
+//                             ovip_axi_mid_test_reset_dropped_items_test
 //   tb.rvalid                 ovip_axi_mid_test_reset_async_valid_test
 //   tb.master_axi_if.awlen    ovip_axi_bad_dba_test
 // ovip_axi_xz_test is not on this list: it injects X, and Verilator is 2-state.

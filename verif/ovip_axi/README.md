@@ -12,7 +12,7 @@ UVM verification IP for the AXI family of protocols -- **AXI3, AXI4, AXI4-Lite**
 | Out-of-order completion | Yes (`*_out_of_order_depth`), with five scheduling algorithms |
 | AXI3 W-channel interleaving | Yes (`wr_interleave_depth`) |
 | Byte-lane alignment | Auto (default) or manual. Covers narrow transfers, unaligned starts, INCR, and FIXED |
-| Mid-test reset | Drivers, monitor, and base slave sequence all recover cleanly |
+| Mid-test reset | Drivers, monitor, and base slave sequence all recover cleanly. The master driver gives every item that the reset ended back to its sequence, with `dropped_by_reset` set |
 | Functional coverage | No covergroups ship today |
 | UVM callbacks / transaction recording | Not wired up |
 
@@ -432,6 +432,46 @@ is beat i's RRESP, and `resp` is the worst of them (DECERR over SLVERR over
 EXOKAY over OKAY). So a burst whose middle beat answered SLVERR has
 `resp == OVIP_AXI_RESP_SLVERR` and the beat named in `resp_beats`. A write
 has `resp` only, the BRESP. The monitor's items carry the same fields.
+
+#### A reset while items are in flight
+
+A reset ends every transaction in flight. The master driver then gives back,
+with `seq_item_port.put()`, every item it took from the sequencer and did not
+complete, in the order it took them, and sets `dropped_by_reset` on each. So
+`get_response()` and `wait_for_responses()` return for those items too, and
+the sequence goes on. It can send new items at once: the driver takes them
+after the reset release.
+
+`dropped_by_reset` is 0 on every item that completed. An item with the bit
+set has no valid response: a write has no BRESP, and a read holds only the
+beats, data and RRESP, that came before the reset. Check the bit before you
+use `resp` or the read data:
+
+```systemverilog
+get_response(rsp);
+if(rsp.dropped_by_reset) begin
+    // the reset ended it: send it again, or give up
+end
+else begin
+    // rsp.resp and rsp.data_beats are valid
+end
+```
+
+The driver clears the bit when it takes an item, so a dropped item can be
+sent again as it is. The driver gives the items back one at a time, so a
+sequence that waits in `get_response()` takes each one before the next
+arrives, and its response queue does not fill up.
+`ovip_axi_bytestream_sequence::all_okay()` is 0 when a reset dropped one of
+its bursts. A bench that starts new sequences after a reset still has to
+kill the old ones, or they go on beside the new ones.
+`ovip_axi_mid_test_reset_dropped_items_test` is the proof.
+
+For a subclass of the driver: `held_items[$]` holds the items the driver took
+and did not give back yet. `return_item(tr)` gives a completed item back and
+takes it off that list, so a subclass that completes an item itself calls it
+where it would call `seq_item_port.put(tr)`. `return_dropped_items()` gives
+back the rest after a reset. It is an empty hook in `ovip_axi_base_driver`,
+which `run_phase` calls after a reset, and the slave driver leaves it empty.
 
 ### Byte streams: `ovip_axi_bytestream_sequence`
 
