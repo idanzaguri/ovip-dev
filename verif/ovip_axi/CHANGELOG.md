@@ -229,6 +229,10 @@ breaks are called out explicitly in their changelog entry.
   is compared when its expected item arrives. `check_phase` reports what is
   left on either side. The compare is in the new protected function
   `compare_pair()`. README: a new section "Scoreboard".
+- `ovip_axi_simple_rd_bursts_seq` gave burst `ii` the ID `ii` with no
+  mask, so more bursts than `2^rd_id_width` ended in UVM_FATAL at the first
+  ID that does not fit. It masks the ID with `rd_id_width` now, as
+  `ovip_axi_simple_wr_bursts_seq` does with `wr_id_width`.
 - README "Randomization Limits" showed
   `tr.randomize() with { addr inside {...}; len < 4; }`, and the 0.1.0
   notes call `ovip_axi_trans` constrained-random ready. Such an item is
@@ -259,7 +263,8 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_simple_bursts_seq_test`: unaligned writes of 2B, 4B and 8B
   beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
   offset below, at and above half the beat. It checks the strobes of the
-  short beats and the bytes in the memory.
+  short beats and the bytes in the memory. Then six reads through
+  `ovip_axi_simple_rd_bursts_seq` on agents with 2 read ID bits.
 - `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
   entry per beat complete with the bytes of the memory.
 - `ovip_axi_mid_test_reset_dropped_items_test`: a sequence with twelve

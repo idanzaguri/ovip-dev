@@ -63,7 +63,7 @@ class ovip_axi_simple_rd_bursts_seq extends uvm_sequence#(ovip_axi_trans);
 				tr.addr  = addr[ii];
 				tr.size  = size[ii];
 				tr.len   = len[ii];
-				tr.id    = ii;
+				tr.id    = ii & ((ovip_axi_id_t'(1)<<p_sequencer.cfg.rd_id_width)-1);
 				tr.delay_until_next_addr = $urandom_range(max_delay_between_req, min_delay_between_req);
 				finish_item(tr);
 			end

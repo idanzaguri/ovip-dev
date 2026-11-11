@@ -14,6 +14,11 @@
 //   - no short beat has a strobe bit at or above its byte count,
 //   - every byte of a short beat is strobed by some write of the round,
 //   - the memory holds the strobed bytes and keeps the old value of the rest.
+//
+// More reads than read IDs. The read sequence numbers its bursts 0, 1, 2 and
+// so on, and the agents of this test have 2 read ID bits. Six reads must go
+// out with the IDs 0, 1, 2, 3, 0, 1 and come back with the bytes of the
+// memory.
 
 class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 
@@ -29,6 +34,8 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 		super.build_phase(phase);
 		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
 		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+		master_cfg.rd_id_width = 2;
+		slave_cfg.rd_id_width  = 2;
 		slave_seq.min_bresp_delay = 0;
 		slave_seq.max_bresp_delay = 2;
 	endfunction : build_phase
@@ -78,8 +85,10 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 
 		foreach(seq.tr_pool[k])
 		begin
+			// tr_pool holds the responses in the order they came back, so the
+			// address says which write this is
 			ovip_axi_trans tr = seq.tr_pool[k];
-			ovip_bytestream expected = old_bytes[k];
+			ovip_bytestream expected = old_bytes[(tr.addr - base - offset) / 'h40];
 			ovip_bytestream after;
 			int pos = 0;
 			foreach(tr.strb_beats[b])
@@ -104,6 +113,40 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 			what, strobed, valid));
 	endtask : unaligned_writes
 
+	// Six reads through the read sequence on agents with 2 read ID bits
+	task more_reads_than_ids();
+		ovip_axi_addr_t base = 'h8000;
+		ovip_axi_simple_rd_bursts_seq seq = ovip_axi_simple_rd_bursts_seq::type_id::create("seq");
+		ovip_bytestream fill;
+		bit id_seen[4];
+		repeat(6 * 'h40) fill.push_back($urandom);
+		mem.write_bytestream(base, fill);
+
+		seq.num_trans = 6;
+		for(int k = 0; k < 6; k++)
+		begin
+			seq.addr.push_back(base + k * 'h40);
+			seq.len.push_back(k % 3);
+		end
+		seq.start(master_agent.sqr);
+
+		foreach(seq.tr_pool[k])
+		begin
+			ovip_axi_trans tr = seq.tr_pool[k];
+			int sent = (tr.addr - base) / 'h40;   // tr_pool is in the order of arrival
+			string what = $sformatf("read %0d of 6 at 0x%0x", sent, tr.addr);
+			expect_ok(tr.id == sent % 4, $sformatf("%s: its ID is %0d, the agents have 2 read ID bits", what, tr.id));
+			id_seen[tr.id % 4] = 1;
+			expect_ok(tr.resp == OVIP_AXI_RESP_OKAY && tr.data_beats.size() == tr.len + 1,
+				$sformatf("%s: resp %s, %0d data beats for len %0d", what, tr.resp.name(), tr.data_beats.size(), tr.len));
+			foreach(tr.data_beats[b])
+				for(int bb = 0; bb < 8; bb++)
+					expect_ok(tr.data_beats[b][bb*8 +: 8] == fill[sent * 'h40 + b * 8 + bb],
+						$sformatf("%s: beat %0d byte %0d is 0x%02x, the memory holds 0x%02x", what, b, bb, tr.data_beats[b][bb*8 +: 8], fill[sent * 'h40 + b * 8 + bb]));
+		end
+		expect_ok(id_seen[0] && id_seen[1] && id_seen[2] && id_seen[3], "the six reads used the four read IDs");
+	endtask : more_reads_than_ids
+
 	task main_phase(uvm_phase phase);
 		// {AxSIZE, offset}: below, at and above half the beat
 		int combos[7][2] = '{'{1, 1}, '{2, 1}, '{2, 2}, '{2, 3}, '{3, 1}, '{3, 4}, '{3, 7}};
@@ -118,6 +161,8 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 			unaligned_writes(base, ovip_axi_size_t'(combos[c][0]), combos[c][1], OVIP_AXI_BURST_FIXED);
 			base += 'h1000;
 		end
+
+		more_reads_than_ids();
 
 		#100ns;
 		`uvm_info("SIMPLE_SEQ", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
