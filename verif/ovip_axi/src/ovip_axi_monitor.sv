@@ -308,6 +308,8 @@ endfunction : send_new_transaction
 function ovip_axi_trans ovip_axi_monitor::new_wr_transaction();
 	new_wr_transaction = new_transaction();
 	new_wr_transaction.tr_type = OVIP_AXI_WRITE_TRANS;
+	// the watchdog of the transaction: cfg.tr_timeout_us of 0 turns it off
+	if(cfg.tr_timeout_us > 0)
 	fork
 		begin
 			ovip_axi_trans tr = new_wr_transaction;
@@ -328,6 +330,8 @@ endfunction : new_wr_transaction
 function ovip_axi_trans ovip_axi_monitor::new_rd_transaction();
 	new_rd_transaction = new_transaction();
 	new_rd_transaction.tr_type = OVIP_AXI_READ_TRANS;
+	// the watchdog of the transaction: cfg.tr_timeout_us of 0 turns it off
+	if(cfg.tr_timeout_us > 0)
 	fork
 		begin
 			ovip_axi_trans tr = new_rd_transaction;

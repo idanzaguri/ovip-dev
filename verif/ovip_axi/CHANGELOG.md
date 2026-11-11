@@ -103,6 +103,11 @@ breaks are called out explicitly in their changelog entry.
   `OVIP_AXI_READ_TRANS` with no address. The write is in the new
   `send_new_transaction()`, which the channel threads call. A subclass
   whose `new_transaction()` writes to the port itself is not changed by it.
+- `cfg.tr_timeout_us = 0` turns the transaction watchdog of the monitor
+  off. It ended the simulation with `AXI_MON/TIMEOUT` on the first
+  transaction. The README documents the field, which it did not name: the
+  unit is microseconds of simulation time, the default is 50, and the
+  watchdog ends the run with a `UVM_FATAL`, in a passive monitor too.
 - Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,

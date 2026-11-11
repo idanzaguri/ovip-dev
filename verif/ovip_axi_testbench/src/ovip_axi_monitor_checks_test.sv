@@ -55,6 +55,9 @@ class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
 		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
 		master_cfg.agent_tag = "M";
 		slave_cfg.agent_tag  = "S";
+		// no transaction watchdog: 0 turns it off
+		master_cfg.tr_timeout_us = 0;
+		slave_cfg.tr_timeout_us  = 0;
 		// AxCACHE is on the bus
 		master_cfg.awcache_en = 1;
 		slave_cfg.awcache_en  = 1;

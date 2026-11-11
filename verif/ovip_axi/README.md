@@ -311,6 +311,12 @@ A slave may assert BVALID only after the AW handshake and the last W handshake o
 
 The monitor expects the AW handshake before the write response on AXI3 too. AXI3 itself does not require it: a slave that takes all the write data and gives the response before it takes the address is legal AXI3 (spec A3.3.2), and it is not legal AXI4. So on AXI3 this check is stricter than the spec, and the error message says so.
 
+### Transaction timeout
+
+Every transaction that the monitor opens has a watchdog. When the transaction is not complete `cfg.tr_timeout_us` microseconds of simulation time after its first phase, the monitor stops the simulation with the `UVM_FATAL` `AXI_MON/TIMEOUT`, which names the transaction. A write is complete at its BRESP handshake, a read at its last R beat. The monitor of a passive agent has the watchdog too.
+
+The default is `50`. The value is a time, not a number of clock cycles: 50 us is 50000 cycles of a 1 ns clock and 50 cycles of a 1 us clock, so set it for the clock of the bench. `0` turns the watchdog off.
+
 ### AxCACHE
 
 On an AXI4 agent an AxCACHE value that Table A4-5 of the spec does not list is reserved, and the monitor reports it as `AXI_MON/WR` (AWCACHE) or `AXI_MON/RD` (ARCACHE). The reserved values are `0b0100`, `0b0101`, `0b1000`, `0b1001`, `0b1100` and `0b1101`. The check runs when the agent has the signal (`cfg.awcache_en`, `cfg.arcache_en`). It is not made on AXI3. The request is still passed on as it is: a slave sequence does not see it as a malformed request.
