@@ -10,6 +10,8 @@
 //     (per the signal-validity rules of Appendix A)
 //   - SETUP lasts exactly one cycle: PENABLE must be LOW on the SETUP cycle
 //     and HIGH on the following cycle (spec section 4.1)
+//   - a transfer starts with a SETUP cycle: PSEL and PENABLE must not both
+//     be HIGH while no transfer is in progress (spec section 4.1)
 //   - PENABLE must be deasserted at the end of the transfer (spec section 3.1)
 //   - PSEL must not drop before the transfer completes
 //   - PADDR/PWRITE/PWDATA/PSTRB/PPROT stable from SETUP through completion
@@ -187,13 +189,32 @@ endfunction : check_response_payload_xz
 // One track_transfer() call per transfer. `at_setup` chains back-to-back
 // transfers: when the post-completion cycle turns out to already be the next
 // SETUP cycle, the loop re-enters track_transfer without consuming an edge.
+// Between transfers, a cycle with PSEL and PENABLE both HIGH is an ACCESS
+// cycle with no SETUP cycle before it. It is reported on its first cycle
+// and not again while the two stay HIGH.
 task ovip_apb_monitor::bus_monitor();
 	bit at_setup = 0;
+	// PSEL and PENABLE were both HIGH on the last cycle, and it was reported.
+	bit access_reported = 0;
 	forever
 	begin
-		if(!at_setup)
-			@(vif.monitor_cb iff (vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable !== 1'b1));
+		while(!at_setup)
+		begin
+			@(vif.monitor_cb);
+			if(vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable !== 1'b1)
+				at_setup = 1;
+			else if(vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable === 1'b1)
+			begin
+				if(!access_reported)
+					`uvm_error({MESSAGE_TAG, "APB_MON/FSM"}, "PSEL and PENABLE HIGH with no transfer in progress: an ACCESS cycle must follow a SETUP cycle (spec section 4.1).")
+				access_reported = 1;
+			end
+			else
+				access_reported = 0;
+		end
 		track_transfer(at_setup);
+		// PENABLE still HIGH after a completion is reported by track_transfer.
+		access_reported = (vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable === 1'b1);
 	end
 endtask : bus_monitor
 

@@ -15,6 +15,13 @@ breaks are called out explicitly in their changelog entry.
   With 1 the monitor checks every lane of PWDATA inside the data width for
   X/Z and for stability, whatever PSTRB says, as it did up to 0.3.0. See
   the change below.
+- The monitor reports PSEL and PENABLE both HIGH while no transfer is in
+  progress, an ACCESS cycle with no SETUP cycle before it (spec section
+  4.1), as `APB_MON/FSM`, "PSEL and PENABLE HIGH with no transfer in
+  progress". It was not checked: a requester that raises the two together
+  got no message and no PREADY. It is one report per occurrence, on the
+  first such cycle. PENABLE left HIGH after a completion keeps its own
+  report and gets no second one.
 
 ### Changed -- VIP
 
@@ -78,9 +85,11 @@ breaks are called out explicitly in their changelog entry.
   sequences keep running; the bus must carry their transfers and no other.
 - `ovip_apb_fsm_violation_test`: reads that the test drives on the wires
   with a SETUP of two cycles (0 to 3 wait states), an ACCESS cut short by
-  a new SETUP or by IDLE, and PENABLE X on SETUP. Each is an expected
-  `APB_MON` error; the read after it and the legal traffic after that
-  must return the data of their own addresses.
+  a new SETUP or by IDLE, PSEL and PENABLE HIGH for three cycles with no
+  SETUP and for three cycles after a completion, and PENABLE X on SETUP.
+  Each is an expected `APB_MON` error, one per monitor; the read after it
+  and the legal traffic after that must return the data of their own
+  addresses.
 - `ovip_apb_undefined_data_lanes_test` and
   `ovip_apb_undefined_data_lanes_no_pstrb_test`: writes that the test
   drives on the wires with PSTRB 4'b0011 and an X, or a change, on PWDATA.

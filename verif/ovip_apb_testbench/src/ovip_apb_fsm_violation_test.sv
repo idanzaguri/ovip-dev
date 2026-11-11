@@ -10,7 +10,11 @@
 //      SETUP cycle of a read of another address.
 //   3. An ACCESS cut short while PREADY is LOW, followed by one IDLE cycle
 //      and a read of another address.
-//   4. PENABLE X on the SETUP cycle. Not on Verilator, which is 2-state.
+//   4. PSEL and PENABLE HIGH for three cycles from IDLE, with no SETUP
+//      cycle. It is one report, and the completer does not answer.
+//   5. PSEL and PENABLE left HIGH for three cycles after a completion. It is
+//      one report too, the one for PENABLE on the cycle after a completion.
+//   6. PENABLE X on the SETUP cycle. Not on Verilator, which is 2-state.
 // Both monitors report each violation. The completer must stay in step with
 // the requests its monitor forwards: the read that follows the violation
 // completes with the data of its own address, and so does the legal traffic
@@ -117,8 +121,35 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		access_until_pready(what, 'h50, rdata);
 		check_read_and_run_legal_traffic(what, 'h50, rdata, 32'hC0DE_0050);
 
+		// 4. PSEL and PENABLE HIGH for three cycles from IDLE, then one IDLE
+		// cycle and a read of 0x58
+		what = "an ACCESS with no SETUP";
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PSEL and PENABLE HIGH with no transfer in progress");
+		@(vif.master_cb);
+		repeat(3)
+		begin
+			drive_cycle(1, 1, 'h58);
+			if(vif.master_cb.pready === 1'b1)
+				`uvm_error("FSM_TEST", $sformatf("%s: the completer answered it with PREADY", what))
+		end
+		drive_cycle(0, 0, '0);
+		drive_cycle(1, 0, 'h58);
+		access_until_pready(what, 'h58, rdata);
+		check_read_and_run_legal_traffic(what, 'h58, rdata, 32'hC0DE_0058);
+
+		// 5. a read of 0x5C, then PSEL and PENABLE left HIGH for three cycles
+		// after its completion
+		what = "PSEL and PENABLE HIGH after a completion";
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PENABLE still asserted on the cycle after the transfer completed");
+		@(vif.master_cb);
+		drive_cycle(1, 0, 'h5C);
+		access_until_pready(what, 'h5C, rdata);
+		repeat(3) drive_cycle(1, 1, 'h5C);
+		drive_cycle(0, 0, '0);
+		check_read_and_run_legal_traffic(what, 'h5C, rdata, 32'hC0DE_005C);
+
 `ifndef VERILATOR
-		// 4. PENABLE X on the SETUP cycle
+		// 6. PENABLE X on the SETUP cycle
 		what = "PENABLE X on the SETUP cycle";
 		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/XZ_CHECK.*Signal penable contains X");
 		@(vif.master_cb);
