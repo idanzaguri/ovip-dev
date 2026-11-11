@@ -163,6 +163,11 @@ breaks are called out explicitly in their changelog entry.
   returned an item with `len` 255: the size minus one wrapped in the 8-bit
   field. It reports `ACE_SEQ/MAKE_WRITE` as a `uvm_error` now and builds the
   item with `len` 0.
+- Comments described an effect for fields that nothing uses. They now say
+  that the fields have no effect in this version: `supports_snoop_filter`,
+  `broadcast_inner_en`, `broadcast_outer_en` and `broadcast_cache_maint_en`
+  of `ovip_ace_agent_config`, and `expected_start_state`,
+  `expected_end_state` and `state_hint_valid` of `ovip_ace_trans`.
 
 ## [0.1.2] -- 2026-10-26
 

@@ -29,8 +29,10 @@ class ovip_ace_agent_config extends ovip_axi_agent_config;
 	// -----------------------------------------------------------------
 	// Master-side capability advertisements
 	// -----------------------------------------------------------------
-	// External snoop filter support. When 1, the permitted end-state set
-	// for cache-line transitions is tighter (D4.3).
+	// External snoop filter support. In the spec a master with a snoop
+	// filter has a tighter set of permitted end states for cache-line
+	// transitions (D4.3). No effect in this version: the VIP has no cache
+	// model, and check_config only refuses the value 1 on an ACE-Lite agent.
 	bit supports_snoop_filter = 0;
 
 	// WriteEvict support -- requires the master to also provide the

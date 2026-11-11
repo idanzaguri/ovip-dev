@@ -39,9 +39,10 @@ class ovip_ace_trans extends ovip_axi_trans;
 	rand ovip_ace_cddata_t snoop_data_beats[$];
 
 	// -- Optional cache-state hint (D4 + D5 cross-check) --------------------
-	// When the test populates these and cfg.cache_model == TRACK, the monitor
-	// cross-checks observed state transitions against the legal tables. Both
-	// are ignored when state_hint_valid is 0.
+	// The expected cache line state before and after the transaction, for a
+	// monitor cross-check against the legal state tables. No effect in this
+	// version: there is no cache model, and the VIP only copies these three
+	// fields in do_copy.
 	ovip_ace_cache_state_t expected_start_state;
 	ovip_ace_cache_state_t expected_end_state;
 	bit                    state_hint_valid;
