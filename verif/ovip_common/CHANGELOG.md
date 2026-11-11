@@ -22,6 +22,9 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   64-bit address space. Every access to such a range was refused, an
   access that ends at 2^64 passed with no check, and a region that
   overlaps one ending there was accepted. Both compare offsets now.
+- `ovip_mem::write_bytestream` with byte enables of another length than
+  the data dropped the bytes past the last enable in silence. It reports
+  `MEM/BAD_ACCESS` and writes nothing now, as `ovip_mem_space` does.
 
 ## [0.5.0] -- 2026-10-26
 

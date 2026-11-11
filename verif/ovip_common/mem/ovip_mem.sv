@@ -210,6 +210,12 @@ function void ovip_mem::write_bytestream(addr_t addr, ref byte data[$], ref bit 
 	// scale even with the upfront alloc.
 	byte data_arr[] = new[size];
 	bit  be_arr[]   = new[byte_enable.size()];
+	if (!all_bytes_enabled && byte_enable.size() != size)
+	begin
+		`uvm_error("MEM/BAD_ACCESS", $sformatf("%s: write at 0x%0h: %0d data bytes but %0d byte enables; nothing done",
+			get_name(), addr, size, byte_enable.size()))
+		return;
+	end
 	if (refuse_if_invalid(addr, size, "write")) return;
 	foreach(data[i])        data_arr[i] = data[i];
 	foreach(byte_enable[i]) be_arr[i]   = byte_enable[i];

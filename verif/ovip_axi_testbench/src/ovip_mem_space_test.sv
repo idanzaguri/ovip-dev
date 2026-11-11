@@ -4,7 +4,8 @@
 // striped region, accesses that cross a map boundary, the word helpers, the
 // random fill, the compare, the refusal of a hole and of an overlapping
 // region, and the valid ranges every region puts on its sub-memory. Then the
-// corners: a boundary inside a memory word, the top of the address space.
+// corners: a boundary inside a memory word, the top of the address space,
+// byte enables of another length than the data.
 
 // Swallows one message id (an error or a fatal) and counts it.
 class ovip_mem_space_catcher extends uvm_report_catcher;
@@ -296,6 +297,17 @@ class ovip_mem_space_test extends uvm_test;
 			expect_ok(r == w, "the last 16 bytes of the address space read back");
 			expect_ok(cmem[5].is_valid(64'hFFFF_FFFF_FFFF_F000, 'h1000) && !cmem[5].is_valid(64'hFFFF_FFFF_FFFF_EFFF, 2), "the sub is valid up to 2^64 and not below its range");
 			expect_ok(!a.is_valid(64'hFFFF_FFFF_FFFF_FFFC, 4), "an access that ends at 2^64 outside every range is not valid");
+		end
+
+		// byte enables of another length than the data are refused
+		begin
+			ovip_mem_space_catcher catcher = new("be", "MEM/BAD_ACCESS");
+			ovip_bytestream w = pattern('h100, 8);
+			ovip_bitstream  be = '{1, 1, 1, 1};
+			uvm_report_cb::add(null, catcher);
+			cmem[6].write_bytestream('h100, w, be);
+			uvm_report_cb::delete(null, catcher);
+			expect_ok(catcher.caught == 1 && cmem[6].num_lines() == 0, "8 data bytes with 4 byte enables report MEM/BAD_ACCESS and write nothing");
 		end
 
 		`uvm_info("MEM_SPACE_TEST", $sformatf("%0d checks", checks), UVM_LOW)
