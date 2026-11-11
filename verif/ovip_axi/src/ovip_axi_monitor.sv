@@ -494,6 +494,13 @@ function void ovip_axi_monitor::check_address_phase(ovip_axi_trans tr);
 			`uvm_error(error_tag, "4K boundary crossing")
 			tr.monitor_error = 1;
 		end
+		// AXI3: an INCR burst has 16 transfers at most too (spec A3.4.1). FIXED
+		// and WRAP have that limit on every protocol, checked below.
+		if(cfg.protocol_type == OVIP_PROTOCOL_AXI3 && burst_len > 16)
+		begin
+			`uvm_error(error_tag, $sformatf("The length of an AXI3 burst must not exceed 16 (actual value: %0d).", burst_len))
+			tr.monitor_error = 1;
+		end
 	end
 	else if(tr.burst == OVIP_AXI_BURST_FIXED)
 	begin

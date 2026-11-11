@@ -706,6 +706,13 @@ function bit ovip_axi_master_driver::check_trans_validity(ovip_axi_trans tr);
 		end
 	end
 
+	// AXI3: a burst has 16 transfers at most, for every burst type (spec A3.4.1)
+	if(cfg.protocol_type == OVIP_PROTOCOL_AXI3 && tr.len > 15)
+	begin
+		err_flag = 1;
+		`uvm_warning("TR_CHK", $sformatf("On AXI3, AxLEN(%0d) must be 15 or less: a burst has 16 transfers at most", tr.len))
+	end
+
 	// A read request has no data beats, and the master does not use the data_delay of a read
 	if(tr.tr_type == OVIP_AXI_WRITE_TRANS && tr.data_delay.size() > tr.data_beats.size())
 	begin

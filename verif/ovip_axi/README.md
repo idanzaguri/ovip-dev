@@ -51,7 +51,7 @@ what the agent speaks:
 
 | `cfg` field | Default | Meaning |
 |---|---|---|
-| `protocol_type` | `OVIP_PROTOCOL_AXI3` | `OVIP_PROTOCOL_AXI3`, `OVIP_PROTOCOL_AXI4` or `OVIP_PROTOCOL_AXI4_LITE`. On AXI3 the master drives WID, the monitor pairs every W beat with its write by WID, and W-channel interleaving is allowed. On AXI4 there is no WID: the W bursts are paired with the AWs in order. On AXI4-Lite every transaction is one beat of the bus width, and the agent does not drive or sample AxLEN, AxSIZE, AxBURST, WLAST and RLAST. |
+| `protocol_type` | `OVIP_PROTOCOL_AXI3` | `OVIP_PROTOCOL_AXI3`, `OVIP_PROTOCOL_AXI4` or `OVIP_PROTOCOL_AXI4_LITE`. On AXI3 the master drives WID, the monitor pairs every W beat with its write by WID, W-channel interleaving is allowed, and a burst has at most 16 transfers: the master driver refuses a longer item, and the monitor reports a longer burst. On AXI4 there is no WID: the W bursts are paired with the AWs in order. On AXI4-Lite every transaction is one beat of the bus width, and the agent does not drive or sample AxLEN, AxSIZE, AxBURST, WLAST and RLAST. |
 | `interface_type` | `OVIP_AXI_FULL_INTERFACE` | `OVIP_AXI_READ_ONLY_INTERFACE` has the AR and R channels only, `OVIP_AXI_WRITE_ONLY_INTERFACE` the AW, W and B channels only. The drivers and the monitor run only the channels the interface has, and the master driver refuses an item of the other direction. |
 | `len_width` | `8` | The number of AxLEN bits the agent uses, 8 at most. The master driver refuses an item whose `len` needs more bits, the monitor samples and X/Z-checks these bits only, and `ovip_axi_bytestream_sequence` cuts its bursts to at most 2^`len_width` beats. |
 
@@ -460,7 +460,8 @@ has `resp` only, the BRESP. The monitor's items carry the same fields.
 Before it drives an item, the master driver checks it (`check_trans_validity`):
 `id`, `addr`, `len`, `awuser`, `wuser` and the write data against the
 configured widths, `size` against the bus width, the AXI4-Lite rules (`len`
-is 0, `size` is the bus width), the number of `data_beats` and `strb_beats`
+is 0, `size` is the bus width), `len` against the 16 transfers of an AXI3
+burst, the number of `data_beats` and `strb_beats`
 of a write (`len`+1 or more) and of its `data_delay` entries (no more than
 the data beats), and the direction against `cfg.interface_type`. Each problem
 is a `TR_CHK` UVM_WARNING, and an item with a problem ends the run with
@@ -527,8 +528,9 @@ under one `id`, so the driver pipelines them and the responses stay in order.
 | `OVIP_AXI_BURST_FIXED` | a packet into, or out of, one data register at `addr` | beat k carries bytes k·size.. of the packet (fewer when `addr` is unaligned); at most 16 beats per burst |
 
 On a write `strb` holds one bit per byte (all on by default); a byte with its
-strobe off is not written. On an AXI4-Lite port every burst is one beat of the
-bus width whatever `size` and `max_len` say. WRAP is refused.
+strobe off is not written. On an AXI3 port every burst has at most 16 beats.
+On an AXI4-Lite port every burst is one beat of the bus width whatever `size`
+and `max_len` say. WRAP is refused.
 
 The sequence also runs as a child sequence, started with `uvm_send` or with
 `start(sequencer, parent, -1, 0)`: `body()` takes its settings from the

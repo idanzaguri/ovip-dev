@@ -17,6 +17,13 @@ class ovip_axi_mid_test_reset_inflight_test extends ovip_axi_mid_test_reset_test
 		super.new(name, parent);
 	endfunction : new
 
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		// The 65-beat bursts are AXI4 traffic: an AXI3 burst has 16 transfers at most
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
+		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+	endfunction : build_phase
+
 	task main_phase(uvm_phase phase);
 		// NOTE: don't call super.main_phase -- the parent's main_phase runs the
 		// simpler pre/post traffic+reset flow; this override replaces it entirely

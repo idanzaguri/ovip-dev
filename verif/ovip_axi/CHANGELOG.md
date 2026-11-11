@@ -187,6 +187,17 @@ breaks are called out explicitly in their changelog entry.
   on beside the new ones. `ovip_axi_bytestream_sequence::all_okay()` is 0
   when a reset dropped one of its bursts. README "A reset while items are
   in flight".
+- AXI3 agents enforce the AXI3 burst length: 16 transfers at most, for
+  every burst type (spec A3.4.1). Nothing limited it before. The master
+  driver refuses an item with `len` above 15 (`TR_CHK`, then UVM_FATAL
+  unless `trust_me_i_am_an_engineer` is set). The monitor reports a longer
+  INCR burst ("The length of an AXI3 burst must not exceed 16") and marks
+  it `monitor_error`, so the base slave sequence answers SLVERR.
+  `ovip_axi_bytestream_sequence` cuts its bursts to 16 beats. What to do:
+  a bench that sends longer bursts on agents left at the default
+  `protocol_type` sends AXI4 traffic, and sets
+  `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. `len_width` stays as
+  it is: `check_config` does not require 4 on AXI3.
 
 ### Fixed -- VIP
 
@@ -233,6 +244,10 @@ breaks are called out explicitly in their changelog entry.
   after the release and after a second reset. A bytestream write that a
   third reset cuts returns with `all_okay()` 0, and its bytes go through
   afterwards.
+- `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
+  of 16 beats at most, a burst of 16 beats completes, and a write and a
+  read of 32 beats give the driver's warning, the error of both monitors
+  and SLVERR.
 
 ### Changed -- testbench
 
@@ -270,6 +285,10 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_bytestream_test` and `ovip_axi_bytestream_lite_test`: a round
   that runs the sequence as the child of another sequence, started with
   `call_pre_post = 0`.
+- `ovip_axi_mid_test_reset_inflight_test` and
+  `ovip_axi_mid_test_reset_async_valid_test` set
+  `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. Their bursts of 65
+  and 64 beats are AXI4 traffic, and they ran on the default AXI3.
 
 ## [0.5.0] -- 2026-10-26
 

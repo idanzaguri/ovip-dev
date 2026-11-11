@@ -14,7 +14,8 @@
 //            packet into (or out of) one data register: beat k carries bytes
 //            k*size .. k*size+size-1 of it (fewer when `addr` is unaligned).
 //            A burst has at most 16 beats (AXI4).
-// On an AXI4-Lite port every burst is one beat of the bus width.
+// On an AXI3 port every burst has at most 16 beats, and on an AXI4-Lite port
+// every burst is one beat of the bus width.
 //
 // After body() returns, `trans` holds the bursts in order with what the
 // driver put back: `resp` (BRESP, or the worst RRESP), `resp_beats` on a
@@ -39,7 +40,8 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 	int size = -1;
 
 	// The largest AxLEN of one burst. -1 (the default) is what the port
-	// allows: 2^len_width - 1, at most 255, at most 15 on FIXED, 0 on Lite.
+	// allows: 2^len_width - 1, at most 255, at most 15 on FIXED and on AXI3,
+	// 0 on Lite.
 	// A smaller value caps the bursts, for a slave or a fabric that takes less.
 	int max_len = -1;
 
@@ -102,6 +104,7 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 			len_cap = (1 << p_sequencer.cfg.len_width) - 1;
 			if(len_cap > 255) len_cap = 255;
 			if(burst == OVIP_AXI_BURST_FIXED && len_cap > 15) len_cap = 15;
+			if(p_sequencer.cfg.protocol_type == OVIP_PROTOCOL_AXI3 && len_cap > 15) len_cap = 15;
 			if(max_len >= 0 && max_len < len_cap) len_cap = max_len;
 		end
 		burst_size = 1 << size;

@@ -16,6 +16,14 @@ class ovip_axi_mid_test_reset_async_valid_test extends ovip_axi_mid_test_reset_t
 		super.new(name, parent);
 	endfunction : new
 
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		// The read is one burst of 64 beats, which is AXI4 traffic: on AXI3
+		// the bytestream sequence would cut it into bursts of 16
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
+		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+	endfunction : build_phase
+
 	task main_phase(uvm_phase phase);
 		virtual ovip_axi_agent_if    vif = master_agent.mon.vif;
 		ovip_axi_bytestream_sequence rd  = ovip_axi_bytestream_sequence::type_id::create("rd_long");
