@@ -214,13 +214,14 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal ARLEN contains X's or Z's");
 				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal ARSIZE contains X's or Z's");
 				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal ARUSER contains X's or Z's");
+				// the read has two beats, and RRESP is checked on both
 				repeat(2)
 				begin
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RID contains X's or Z's");
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RDATA contains X's or Z's");
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RUSER contains X's or Z's");
+					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RRESP contains X's or Z's");
 				end
-				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal RRESP contains X's or Z's");
 			end
 			#10ns;
 			seq.start(master_agent.sqr);

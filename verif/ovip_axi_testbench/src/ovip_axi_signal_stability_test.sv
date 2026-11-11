@@ -266,6 +266,14 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 		slave_vif.slave_cb.rresp  <= 0;
 		@(slave_vif.slave_cb);
 		slave_vif.slave_cb.rlast  <= 0;
+		// RRESP went 0, 1, 0 and both changes are sampled by now: the monitors
+		// compare the RRESP of each cycle, so no RRESP error is still expected.
+		@(negedge slave_vif.aclk);
+		begin
+			string rresp_left[$] = custom_report_server.expected_errors.find(item) with (item == "AXI_MON.STABILITY_CHECK.*Signal RRESP was changed before being sampled");
+			if(rresp_left.size() != 0)
+				`uvm_error("TEST", $sformatf("%0d RRESP errors did not fire on the cycles where RRESP changed", rresp_left.size()))
+		end
 		@(slave_vif.slave_cb);
 		slave_vif.slave_cb.rvalid <= 0;
 		@(slave_vif.slave_cb);
@@ -274,6 +282,58 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 		foreach(custom_report_server.expected_errors[ii]) $display(custom_report_server.expected_errors[ii]);
 		assert(custom_report_server.expected_errors.size() == 0);
 
+		#10ns;
+		`uvm_info("TEST", "------------ STABILITY READ 3 ------------",UVM_LOW)
+		// A read of two beats, with its AR handshake first. RRESP changes while
+		// beat 0, which is not the last beat, waits for RREADY: one error per
+		// monitor, on that beat. Beat 1, the last, then waits two cycles and
+		// nothing changes: no error, also after the RRESP changes above.
+		repeat(2)
+			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal RRESP was changed before being sampled");
+
+		@(master_vif.master_cb);
+		master_vif.master_cb.arid    <= 1;
+		master_vif.master_cb.araddr  <= STABILITY_TEST_ADDR;
+		master_vif.master_cb.arsize  <= 3;
+		master_vif.master_cb.arlen   <= 1;
+		master_vif.master_cb.arburst <= 1;
+		master_vif.master_cb.arvalid <= 1;
+		slave_vif.slave_cb.arready   <= 1;
+		@(master_vif.master_cb);
+		master_vif.master_cb.arvalid <= 0;
+		slave_vif.slave_cb.arready   <= 0;
+		// beat 0: RRESP is SLVERR, then OKAY, then the handshake
+		slave_vif.slave_cb.rid    <= 1;
+		slave_vif.slave_cb.ruser  <= 0;
+		slave_vif.slave_cb.rdata  <= 'hA;
+		slave_vif.slave_cb.rresp  <= 2;
+		slave_vif.slave_cb.rlast  <= 0;
+		slave_vif.slave_cb.rvalid <= 1;
+		@(slave_vif.slave_cb);
+		slave_vif.slave_cb.rresp  <= 0;
+		@(slave_vif.slave_cb);
+		master_vif.master_cb.rready <= 1;
+		@(slave_vif.slave_cb);
+		// beat 1, the last: two cycles of wait, then the handshake
+		master_vif.master_cb.rready <= 0;
+		slave_vif.slave_cb.rdata  <= 'hB;
+		slave_vif.slave_cb.rlast  <= 1;
+		@(negedge slave_vif.aclk);
+		begin
+			string rresp_left[$] = custom_report_server.expected_errors.find(item) with (item == "AXI_MON.STABILITY_CHECK.*Signal RRESP was changed before being sampled");
+			string others[$]     = custom_report_server.expected_errors.find(item) with (item != "AXI_MON.STABILITY_CHECK.*Signal RRESP was changed before being sampled");
+			custom_report_server.expected_errors = others;
+			if(rresp_left.size() != 0)
+				`uvm_error("TEST", "the change of RRESP on the beat that is not the last was not reported")
+		end
+		@(slave_vif.slave_cb);
+		@(slave_vif.slave_cb);
+		master_vif.master_cb.rready <= 1;
+		@(slave_vif.slave_cb);
+		slave_vif.slave_cb.rvalid   <= 0;
+		master_vif.master_cb.rready <= 0;
+		@(slave_vif.slave_cb);
+		@(slave_vif.slave_cb);
 
 		#10ns;
 		phase.drop_objection(this);

@@ -33,6 +33,13 @@ breaks are called out explicitly in their changelog entry.
   beat and the AXI4-Lite EXOKAY error were reported without it, so with two
   tagged agents these IDs did not name their agent. With an empty
   `agent_tag` no ID changes.
+- The X/Z check and the stability check of RRESP run on every R beat and
+  compare the RRESP of the cycle. They ran only on a beat with RLAST, and
+  the stability check compared `resp` of its two sampling items, which is
+  the worst response an item has ever sampled. An X or a change of RRESP on
+  a beat that is not the last was not reported, and the X was stored as
+  OKAY. After one stalled SLVERR beat a later change was not reported, and
+  after one real change every later stalled last beat was reported twice.
 
 ### Added -- testbench
 
@@ -46,6 +53,11 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- testbench
 
+- `ovip_axi_signal_stability_test` checks that its two RRESP errors come on
+  the two cycles where RRESP changes, and has a new block: a read whose
+  RRESP changes on a stalled beat that is not the last (one error per
+  monitor), then a last beat that waits and changes nothing (no error).
+  `ovip_axi_xz_test` expects the RRESP X/Z error on both beats of its read.
 - `ovip_mem_test`: on EDA Playground (the bundle's `eda_tb.sv` defines
   `OVIP_EDA_PLAYGROUND`) the write_bytestream benchmark runs rounds for 15 s
   of wall time instead of the 1000 rounds that ran past the site's runtime

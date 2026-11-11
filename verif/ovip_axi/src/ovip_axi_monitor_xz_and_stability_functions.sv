@@ -160,7 +160,9 @@ task ovip_axi_monitor::r_channel_signal_stability_check();
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(got_last_beat, RLAST)
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(ruser, RUSER)
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(id, RID)
-				if(sampling_array[0].got_last_beat) `OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(resp, RRESP)
+				// resp_beats[1] is the RRESP of the cycle. `resp` is not: it is the
+				// worst response that the sampling item has taken since it was made.
+				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(resp_beats[1], RRESP)
 			end
 
 			if(!vif.monitor_cb.rvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "RVALID was de-asserted before the transfer was sampled!") break; end
@@ -235,15 +237,9 @@ function void ovip_axi_monitor::check_xz_read_data();
 	if(cfg.protocol_type != OVIP_PROTOCOL_AXI4_LITE) `OVIP_AXI_MON_XZ_CHECK(rid&RD_ID_MASK , RID)
 	`OVIP_AXI_MON_XZ_CHECK(rdata&DATA_MASK ,RDATA)
 	`OVIP_AXI_MON_XZ_CHECK(ruser&RUSER_MASK, RUSER)
+	// RRESP is valid on every beat of a read, not only on the last one
+	`OVIP_AXI_MON_XZ_CHECK(rresp, RRESP)
 	if(cfg.protocol_type != OVIP_PROTOCOL_AXI4_LITE)
-	begin
 		`OVIP_AXI_MON_XZ_CHECK(rlast, RLAST)
-		if(vif.monitor_cb.rlast)
-			`OVIP_AXI_MON_XZ_CHECK(rresp, RRESP)
-	end
-	else
-	begin
-		`OVIP_AXI_MON_XZ_CHECK(rresp, RRESP)
-	end
 endfunction : check_xz_read_data
 
