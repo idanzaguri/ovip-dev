@@ -259,6 +259,7 @@ task ovip_apb_monitor::track_transfer(output bit at_setup);
 		check_request_payload_xz();
 		`OVIP_APB_MON_XZ_CHECK(pready, pready)
 		if(!request_stable(tr)) tr.monitor_error = 1;
+		check_read_strb(tr);
 
 		if(vif.monitor_cb.pready === 1'b1) break;
 
@@ -309,6 +310,7 @@ endfunction : sample_request
 
 
 // Spec section 3.2: all PSTRB bits must be LOW during a read transfer.
+// Called on the SETUP cycle and on every ACCESS cycle.
 function void ovip_apb_monitor::check_read_strb(ovip_apb_trans tr);
 	if(!cfg.pstrb_en || tr.write) return;
 	if((vif.monitor_cb.pstrb & STRB_MASK) !== '0)

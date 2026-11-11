@@ -9,6 +9,9 @@
 //      APB_MON/READ_STRB, and the base slave sequence answers the request
 //      the monitor flagged with PSLVERR and read data 0. A legal read of
 //      the same address after it is answered OKAY with the data.
+//   2. PSTRB LOW on the SETUP cycle and active on the three ACCESS cycles
+//      of a read with two wait states. Both monitors report
+//      APB_MON/READ_STRB on each of the three cycles.
 class ovip_apb_read_strb_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_read_strb_test)
 
@@ -68,6 +71,13 @@ class ovip_apb_read_strb_test extends ovip_apb_base_test;
 		drive_read('h40, 4'h0, 4'h0, rdata, slverr);
 		if(slverr || rdata !== 32'hC0DE_0040)
 			`uvm_error("READ_STRB_TEST", $sformatf("the legal read after it was answered slverr=%0b, rdata=0x%0h, expected OKAY and 0xC0DE0040", slverr, rdata))
+
+		// 2. PSTRB active on the ACCESS cycles
+		slave_seq.set_wait_states(2, 2);
+		repeat(6) custom_report_server.expected_errors.push_back("APB_MON/READ_STRB.*PSTRB is active during a read transfer");
+		drive_read('h40, 4'h0, 4'hF, rdata, slverr);
+		if(rdata !== 32'hC0DE_0040)
+			`uvm_error("READ_STRB_TEST", $sformatf("the read with PSTRB active in ACCESS returned 0x%0h, expected 0xC0DE0040", rdata))
 
 		#200ns;
 		phase.drop_objection(this);

@@ -77,6 +77,10 @@ breaks are called out explicitly in their changelog entry.
   request before it ran the check that sets the flag. The check runs
   first now: such a read is answered PSLVERR with read data 0, and the
   transaction on `analysis_port_cont` has the flag when it is published.
+- The monitor checked that PSTRB is LOW in a read (spec section 3.2) on
+  the SETUP cycle only. A PSTRB that goes active in the ACCESS cycles was
+  not reported. `APB_MON/READ_STRB` covers every cycle of a read now, with
+  one report per cycle.
 
 ### Added -- testbench
 
@@ -102,10 +106,11 @@ breaks are called out explicitly in their changelog entry.
   and no PPROT): eight writes with the default strobes of `apb_write` and
   their read-backs, with no `APB_DRV/TR_CHK` warning, then one write with
   a strobe bit above the bus width, which warns only where PSTRB exists.
-- `ovip_apb_read_strb_test`: a read that the test drives on the wires
-  with PSTRB active on its SETUP cycle. `APB_MON/READ_STRB` is expected
+- `ovip_apb_read_strb_test`: reads that the test drives on the wires
+  with PSTRB active. On the SETUP cycle: `APB_MON/READ_STRB` is expected
   from both monitors, the completer must answer PSLVERR with data 0, and
-  a legal read of the same address after it OKAY with the data.
+  a legal read of the same address after it OKAY with the data. On the
+  three ACCESS cycles only: the error is expected on each of them.
 
 ## [0.3.0] -- 2026-10-26
 
