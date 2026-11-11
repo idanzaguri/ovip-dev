@@ -142,7 +142,7 @@ that nobody set (it is left at `WS_FROM_CFG`) takes
 sequence starts. A subclass with a `body()` of its own calls
 `apply_default_wait_states()` first.
 
-A memory with valid ranges (`mem.add_valid_range`) makes the completer answer PSLVERR outside them, memory untouched, reported as `SLAVE_SEQ/OUT_OF_RANGE` unless `report_out_of_range` is cleared. Override `get_slverr(req)` / `get_num_wait_states(req)` /
+A memory with valid ranges (`mem.add_valid_range`) makes the completer answer PSLVERR outside them (OKAY on an agent with `pslverr_en = 0`), memory untouched, reported as `SLAVE_SEQ/OUT_OF_RANGE` unless `report_out_of_range` is cleared. Override `get_slverr(req)` / `get_num_wait_states(req)` /
 `populate_data_from_mem(req)` / `write_transaction_to_mem(req)` for error
 injection, directed wait states, or a register-model completer.
 

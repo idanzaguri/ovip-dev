@@ -137,6 +137,9 @@ breaks are called out explicitly in their changelog entry.
   and cut by a reset still read 1. The driver clears the flag when it
   takes an item: after `send()` it is 1 for a transfer that completed and
   0 for an item that a reset released.
+- The `SLAVE_SEQ/OUT_OF_RANGE` report said "answering PSLVERR" also on an
+  agent with `pslverr_en = 0`, where the wire shows OKAY. It says
+  "answering OKAY (this agent has no PSLVERR)" there now.
 - `ovip_apb_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
   gave a config with every field at its default. They carry every field
   now.
@@ -195,6 +198,11 @@ breaks are called out explicitly in their changelog entry.
   SETUP cycle, from IDLE and back to back, each on an even and on an odd
   clock cycle. Neither monitor may publish that SETUP on
   `analysis_port_cont`, and the traffic after the release is checked.
+- `ovip_apb_slave_out_of_range_no_pslverr_test`: the out-of-range test on
+  agents with `pslverr_en = 0`. A refused transfer shows OKAY, reads 0 and
+  leaves the memory untouched, and the report must not say "answering
+  PSLVERR". `ovip_apb_slave_out_of_range_test` checks that it does say so
+  with PSLVERR.
 - `ovip_apb_agent_config_test`: a config with each of its 18 fields away
   from its default is cloned, and the clone compared field by field. The
   completer's cfg says passive and the config DB says active: the agent
