@@ -286,15 +286,17 @@ endtask : ace_handshake_signals_xz_monitor
 `ifndef OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS
 task ovip_ace_monitor::ac_channel_signal_stability_check();
 	// D3.6.2: ACADDR/ACSNOOP/ACPROT must be stable, and ACVALID must stay
-	// asserted, from ACVALID HIGH until the ACREADY handshake.
+	// asserted, from ACVALID HIGH until the ACREADY handshake. ACADDR is
+	// compared over cfg.acaddr_width bits. A bit that holds X or Z in both
+	// cycles is not a change.
 	forever
 	begin
-		ovip_ace_acaddr_t s_addr;
-		bit [3:0]         s_snoop;
-		bit [2:0]         s_prot;
+		logic [`OVIP_ACE_MAX_ACADDR_WIDTH-1 : 0] s_addr;
+		logic [3:0]                              s_snoop;
+		logic [2:0]                              s_prot;
 
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.acvalid);
-		s_addr  = vif.monitor_cb.acaddr;
+		s_addr  = vif.monitor_cb.acaddr & ACADDR_MASK;
 		s_snoop = vif.monitor_cb.acsnoop;
 		s_prot  = vif.monitor_cb.acprot;
 
@@ -307,7 +309,7 @@ task ovip_ace_monitor::ac_channel_signal_stability_check();
 				`uvm_error({MESSAGE_TAG, "ACE_MON/AC_STABILITY"}, "ACVALID de-asserted before ACREADY (D3.6.2)")
 				break;
 			end
-			if(vif.monitor_cb.acaddr !== s_addr || vif.monitor_cb.acsnoop !== s_snoop || vif.monitor_cb.acprot !== s_prot)
+			if((vif.monitor_cb.acaddr & ACADDR_MASK) !== s_addr || vif.monitor_cb.acsnoop !== s_snoop || vif.monitor_cb.acprot !== s_prot)
 				`uvm_error({MESSAGE_TAG, "ACE_MON/AC_STABILITY"}, "AC payload (ACADDR/ACSNOOP/ACPROT) changed before ACREADY (D3.6.2)")
 		end
 	end
@@ -316,10 +318,11 @@ endtask : ac_channel_signal_stability_check
 
 task ovip_ace_monitor::cr_channel_signal_stability_check();
 	// CRRESP must be stable and CRVALID must stay asserted from CRVALID HIGH
-	// until the CRREADY handshake.
+	// until the CRREADY handshake. A bit that holds X or Z in both cycles is
+	// not a change.
 	forever
 	begin
-		bit [4:0] s_resp;
+		logic [4:0] s_resp;
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.crvalid);
 		s_resp = vif.monitor_cb.crresp;
 
@@ -341,13 +344,15 @@ endtask : cr_channel_signal_stability_check
 
 task ovip_ace_monitor::cd_channel_signal_stability_check();
 	// CDDATA/CDLAST must be stable and CDVALID must stay asserted from CDVALID
-	// HIGH until the CDREADY handshake.
+	// HIGH until the CDREADY handshake. CDDATA is compared over
+	// cfg.cddata_width bits. A bit that holds X or Z in both cycles is not a
+	// change.
 	forever
 	begin
-		ovip_ace_cddata_t s_data;
-		bit               s_last;
+		logic [`OVIP_ACE_MAX_CDDATA_WIDTH-1 : 0] s_data;
+		logic                                    s_last;
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.cdvalid);
-		s_data = vif.monitor_cb.cddata;
+		s_data = vif.monitor_cb.cddata & CDDATA_MASK;
 		s_last = vif.monitor_cb.cdlast;
 
 		while(!(vif.monitor_cb.cdvalid && vif.monitor_cb.cdready))
@@ -359,7 +364,7 @@ task ovip_ace_monitor::cd_channel_signal_stability_check();
 				`uvm_error({MESSAGE_TAG, "ACE_MON/CD_STABILITY"}, "CDVALID de-asserted before CDREADY")
 				break;
 			end
-			if(vif.monitor_cb.cddata !== s_data || vif.monitor_cb.cdlast !== s_last)
+			if((vif.monitor_cb.cddata & CDDATA_MASK) !== s_data || vif.monitor_cb.cdlast !== s_last)
 				`uvm_error({MESSAGE_TAG, "ACE_MON/CD_STABILITY"}, "CD payload (CDDATA/CDLAST) changed before CDREADY")
 		end
 	end

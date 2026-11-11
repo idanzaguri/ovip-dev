@@ -68,6 +68,13 @@ breaks are called out explicitly in their changelog entry.
   OKAY on both beats. RRESP[1:0] is the response of the beat now, as in
   `ovip_axi_slave_driver`, and RRESP[3:2] still carry IsShared and
   PassDirty on every beat.
+- The AC and CD stability checks compared the whole ACADDR and CDDATA wire
+  with a 2-state copy. An interconnect that drives `acaddr_width` bits and
+  leaves the wires above them undriven got "AC payload changed before
+  ACREADY" in every wait cycle, and a master with a narrow CDDATA got the
+  same on CD. The checks compare the bits inside `cfg.acaddr_width` and
+  `cfg.cddata_width` now, and the AC, CR and CD checks keep 4-state copies:
+  a bit that holds X or Z in both cycles is not reported as a change.
 
 ## [0.1.2] -- 2026-10-26
 
