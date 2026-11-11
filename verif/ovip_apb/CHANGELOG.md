@@ -143,6 +143,10 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_apb_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
   gave a config with every field at its default. They carry every field
   now.
+- Documentation. `NOTICE` named ovip_axi in its first line. The README
+  table of compile-time defines lacked `OVIP_APB_MAX_STRB_WIDTH`. The
+  comment of `ovip_apb_trans::bus_width` named drivers and printers: only
+  the monitor sets the field, and nothing reads it.
 - README and the comment in `ovip_apb_defines.sv`: a bare `tr.randomize()`
   of an `ovip_apb_trans` is not inside the agent's widths. The item does
   not know the cfg, so with `addr_width = 16` every randomized item got

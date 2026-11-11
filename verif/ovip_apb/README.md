@@ -152,6 +152,7 @@ injection, directed wait states, or a register-model completer.
 |---|---|---|
 | `OVIP_APB_MAX_ADDR_WIDTH` | 32 | Physical PADDR wire width (spec maximum) |
 | `OVIP_APB_MAX_DATA_WIDTH` | 32 | Physical PWDATA/PRDATA wire width (spec maximum) |
+| `OVIP_APB_MAX_STRB_WIDTH` | `OVIP_APB_MAX_DATA_WIDTH/8` | Physical PSTRB wire width, one bit per byte of the data bus |
 | `OVIP_APB_WAIT_STATES_MAX` | 15 | Soft cap on randomized `num_wait_states` |
 | `OVIP_APB_DELAY_UNTIL_NEXT_TRANS_MAX` | 30 | Soft cap on randomized inter-transfer gaps |
 | `OVIP_APB_INCLUDE_USER_DEFINES` | off | Include a user-supplied `ovip_apb_user_defines.sv` first |

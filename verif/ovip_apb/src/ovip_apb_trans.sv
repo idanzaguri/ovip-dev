@@ -56,8 +56,10 @@ class ovip_apb_trans extends uvm_sequence_item;
 	bit transaction_finished;
 	bit monitor_error;
 
-	// Snapshot of the agent's bus width in bytes (= cfg.data_width), filled
-	// by the monitor / drivers from cfg so printers can show only live bytes.
+	// The agent's bus width in bytes (= cfg.data_width). The monitor sets it
+	// in the transactions it builds, and in the request it forwards to the
+	// slave sequence. It stays 0 in the item of a requester sequence, and
+	// nothing in the VIP reads it.
 	int bus_width;
 
 	// Observability timestamps: SETUP-cycle sample time and completion
