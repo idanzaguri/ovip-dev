@@ -34,6 +34,13 @@ breaks are called out explicitly in their changelog entry.
   PWDATA[31:16] gave 10. An agent with `pstrb_en = 0` has no such lane
   and is checked on every lane as before. To keep the checks on every
   lane, set `cfg.check_undefined_data_lanes = 1`.
+- `ovip_apb_base_slave_sequence`, for the three fixes of it below. `min_ws`
+  and `max_ws` hold `WS_FROM_CFG` (all ones), not 0, until `body()` starts:
+  the new `apply_default_wait_states()` then gives cfg's default to a knob
+  still at that value. A subclass with a `body()` of its own calls it
+  first. The protected `decompose_addr` and the memory word size it used
+  are gone: a subclass that called it uses `bus_aligned_addr(req)`. A
+  write with every strobe LOW no longer creates the line in the memory.
 
 ### Fixed -- VIP
 
@@ -81,6 +88,22 @@ breaks are called out explicitly in their changelog entry.
   the SETUP cycle only. A PSTRB that goes active in the ACCESS cycles was
   not reported. `APB_MON/READ_STRB` covers every cycle of a read now, with
   one report per cycle.
+- `ovip_apb_base_slave_sequence` set itself up in `pre_body()`. Started
+  with `call_pre_post = 0`, as the `uvm_do` macros start a sequence, it
+  kept a memory word size of 0 and every transfer landed on memory word 0
+  with no message: a read of 0x10 returned the data written to 0x20. The
+  setup is at the start of `body()` now.
+- `min_ws` and `max_ws` of the base slave sequence, assigned or randomized
+  before `start()`, were overwritten with the cfg defaults: 7 and 7 became
+  0 and 3. Only `set_wait_states()` kept its values. A knob that was set
+  keeps its value now, also when it was set to 0.
+- With `data_width` 1 or 2 and a valid range of the memory that ends
+  inside a 4-byte word, the base slave sequence answered OKAY to a
+  transfer inside the range while `ovip_mem` reported `MEM/OUT_OF_RANGE`
+  and did nothing: the write was lost and the read returned 0. The
+  sequence checked the `data_width` bytes of the transfer and then
+  accessed the whole memory word. It reads and writes those bytes only
+  now, with `read_bytestream` and `write_bytestream`.
 
 ### Added -- testbench
 
@@ -106,11 +129,18 @@ breaks are called out explicitly in their changelog entry.
   and no PPROT): eight writes with the default strobes of `apb_write` and
   their read-backs, with no `APB_DRV/TR_CHK` warning, then one write with
   a strobe bit above the bus width, which warns only where PSTRB exists.
+  The memory has the valid range [0, 0x102): the last bus word inside it
+  is written and read back, the first one outside is answered PSLVERR.
 - `ovip_apb_read_strb_test`: reads that the test drives on the wires
   with PSTRB active. On the SETUP cycle: `APB_MON/READ_STRB` is expected
   from both monitors, the completer must answer PSLVERR with data 0, and
   a legal read of the same address after it OKAY with the data. On the
   three ACCESS cycles only: the error is expected on each of them.
+- `ovip_apb_slave_seq_knobs_test`: `min_ws` and `max_ws` assigned to 0
+  before `start()`, against a cfg default of 2 to 2; every transfer must
+  have no wait state. `ovip_apb_slave_seq_no_pre_body_test`: the sequence
+  started with `call_pre_post = 0` and its knobs left alone; every
+  transfer must have 2 wait states and the read-backs their own data.
 
 ## [0.3.0] -- 2026-10-26
 

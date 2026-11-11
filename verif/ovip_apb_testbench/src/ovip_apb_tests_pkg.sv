@@ -21,4 +21,5 @@ package ovip_apb_tests_pkg;
 	`include "ovip_apb_undefined_data_lanes_test.sv"
 	`include "ovip_apb_narrow_bus_test.sv"
 	`include "ovip_apb_read_strb_test.sv"
+	`include "ovip_apb_slave_seq_knobs_test.sv"
 endpackage : ovip_apb_tests_pkg

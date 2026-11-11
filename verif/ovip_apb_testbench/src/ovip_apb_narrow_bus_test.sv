@@ -53,6 +53,37 @@ class ovip_apb_narrow_bus_seq extends ovip_apb_base_master_sequence;
 endclass : ovip_apb_narrow_bus_seq
 
 
+// A write and a read of the last bus word below `limit`, which must be OKAY
+// and return the data, and of the bus word at `limit`, which must be PSLVERR
+// with read data 0.
+class ovip_apb_range_edge_seq extends ovip_apb_base_master_sequence;
+	`uvm_object_utils(ovip_apb_range_edge_seq)
+
+	int unsigned    data_width = 4;   // the agent's cfg.data_width, in bytes
+	ovip_apb_addr_t limit;
+
+	function new(string name = "ovip_apb_range_edge_seq");
+		super.new(name);
+	endfunction
+
+	virtual task body();
+		ovip_apb_data_t word = 32'hCAFE_F00D & ((ovip_apb_data_t'(1) << data_width*8) - 1);
+		ovip_apb_data_t rdata;
+		bit slverr;
+		apb_write(limit - data_width, word, , , slverr);
+		if(slverr) `uvm_error("NARROW_TEST", $sformatf("SLVERR on the write to 0x%0h, the last bus word inside the valid range", limit - data_width))
+		apb_read(limit - data_width, rdata, slverr);
+		if(slverr || rdata !== word)
+			`uvm_error("NARROW_TEST", $sformatf("read of 0x%0h, the last bus word inside the valid range, returned 0x%0h, slverr=%0b, expected 0x%0h", limit - data_width, rdata, slverr, word))
+		apb_write(limit, word, , , slverr);
+		if(!slverr) `uvm_error("NARROW_TEST", $sformatf("no SLVERR on the write to 0x%0h, the first bus word outside the valid range", limit))
+		apb_read(limit, rdata, slverr);
+		if(!slverr || rdata !== 0)
+			`uvm_error("NARROW_TEST", $sformatf("read of 0x%0h, the first bus word outside the valid range, returned 0x%0h, slverr=%0b", limit, rdata, slverr))
+	endtask
+endclass : ovip_apb_range_edge_seq
+
+
 // Sends the one item it is given.
 class ovip_apb_one_item_seq extends ovip_apb_base_master_sequence;
 	`uvm_object_utils(ovip_apb_one_item_seq)
@@ -75,6 +106,9 @@ endclass : ovip_apb_one_item_seq
 //     back.
 //   - A strobe with a bit above the bus width that is not that default
 //     still gets the warning.
+//   - The completer's memory has the valid range [0, 0x102), which ends
+//     inside a 4-byte word of the memory. The last bus word inside it is
+//     written and read back, the first one outside is answered PSLVERR.
 class ovip_apb_narrow_bus_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_narrow_bus_test)
 
@@ -87,9 +121,15 @@ class ovip_apb_narrow_bus_test extends ovip_apb_base_test;
 		comp_cfg.data_width = 2;
 	endfunction
 
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		mem.add_valid_range('h0, 'h102);
+	endfunction
+
 	task main_phase(uvm_phase phase);
 		ovip_apb_narrow_bus_seq seq     = ovip_apb_narrow_bus_seq::type_id::create("seq");
 		ovip_apb_one_item_seq   one     = ovip_apb_one_item_seq::type_id::create("one");
+		ovip_apb_range_edge_seq at_end  = ovip_apb_range_edge_seq::type_id::create("at_end");
 		ovip_apb_tr_chk_catcher catcher = new();
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -112,6 +152,12 @@ class ovip_apb_narrow_bus_test extends ovip_apb_base_test;
 			`uvm_error("NARROW_TEST", $sformatf("%0d APB_DRV/TR_CHK warning(s) for strb=0x%0h on a %0d-byte bus with pstrb_en=%0b", catcher.caught, one.tr.strb, req_cfg.data_width, req_cfg.pstrb_en))
 
 		uvm_report_cb::delete(null, catcher);
+
+		// the two bus words at the end of the valid range
+		slave_seq.report_out_of_range = 0;   // the second one is outside on purpose
+		at_end.data_width = req_cfg.data_width;
+		at_end.limit      = 'h102;
+		at_end.start(req_agent.master_sqr);
 		#200ns;
 		phase.drop_objection(this);
 	endtask
