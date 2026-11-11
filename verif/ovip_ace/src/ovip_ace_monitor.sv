@@ -409,13 +409,16 @@ function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 		tr.monitor_error = 1;
 	end
 
-	// Cache-line transactions address exactly one aligned cache line (D3.1.6).
+	// Cache-line transactions address exactly one cache line (D3.1.6,
+	// Table D3-10). An INCR burst starts at the cache line boundary. A WRAP
+	// burst starts at any AxSIZE-aligned address in the line, which
+	// ovip_axi_monitor checks for every WRAP burst. FIXED is not supported.
 	if(is_cache_line_transaction(tr.snoop))
 	begin
 		int total_bytes = (tr.len + 1) * (1 << tr.size);
-		if(tr.burst != OVIP_AXI_BURST_INCR)
+		if(tr.burst == OVIP_AXI_BURST_FIXED)
 		begin
-			`uvm_error(tag, $sformatf("%s must use an INCR burst (D3.1.6)", tr.transaction_name()))
+			`uvm_error(tag, $sformatf("%s must use an INCR or WRAP burst, got FIXED (Table D3-10)", tr.transaction_name()))
 			tr.monitor_error = 1;
 		end
 		if(total_bytes != ace_cfg.cache_line_size)
@@ -423,9 +426,9 @@ function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 			`uvm_error(tag, $sformatf("%s must transfer exactly one cache line (%0dB), got %0dB (D3.1.6)", tr.transaction_name(), ace_cfg.cache_line_size, total_bytes))
 			tr.monitor_error = 1;
 		end
-		if(tr.addr % ace_cfg.cache_line_size != 0)
+		if(tr.burst == OVIP_AXI_BURST_INCR && tr.addr % ace_cfg.cache_line_size != 0)
 		begin
-			`uvm_error(tag, $sformatf("%s start address 0x%0h must be aligned to the cache line size (%0dB) (D3.1.6)", tr.transaction_name(), tr.addr, ace_cfg.cache_line_size))
+			`uvm_error(tag, $sformatf("%s INCR start address 0x%0h must be aligned to the cache line size (%0dB) (Table D3-10)", tr.transaction_name(), tr.addr, ace_cfg.cache_line_size))
 			tr.monitor_error = 1;
 		end
 	end

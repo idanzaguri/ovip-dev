@@ -19,6 +19,13 @@ breaks are called out explicitly in their changelog entry.
   carries the snoops, `check_snoop()` and the CR and CD stability checks
   run, and the example prints `ACE_MON/SNOOP` from both monitors. A
   testbench can see errors from these checks that were hidden before.
+- The monitor reported a legal cache line read with a WRAP burst (ReadShared,
+  ReadClean, ReadNotSharedDirty, ReadUnique, CleanUnique, MakeUnique,
+  CleanShared, CleanInvalid, MakeInvalid) as "must use an INCR burst", and
+  as "must be aligned to the cache line size" when it started inside the
+  line. The VIP slave then answered it with SLVERR. Table D3-10 allows WRAP
+  with the address aligned to AxSIZE. The monitor reports only a FIXED burst
+  now, and requires the cache line alignment only of an INCR burst.
 
 ## [0.1.2] -- 2026-10-26
 
