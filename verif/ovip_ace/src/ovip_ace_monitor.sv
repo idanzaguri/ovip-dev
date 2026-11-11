@@ -477,11 +477,16 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 		default: ;
 	endcase
 
-	// AWUNIQUE is only meaningful on WriteEvict (Table D3-9); on any other
-	// write it must be LOW.
-	if(tr.awunique && tr.snoop[2:0] != OVIP_ACE_AWSNOOP_WRITE_EVICT)
+	// AWUNIQUE (Table D3-9): WriteEvict must assert it, WriteClean must
+	// deassert it, and every other write may do either.
+	if(s == OVIP_ACE_AWSNOOP_WRITE_EVICT && !tr.awunique)
 	begin
-		`uvm_error(tag, $sformatf("AWUNIQUE asserted on %s; only WriteEvict may set AWUNIQUE (Table D3-9)", tr.transaction_name()))
+		`uvm_error(tag, "WriteEvict must assert AWUNIQUE (Table D3-9)")
+		tr.monitor_error = 1;
+	end
+	if(s == OVIP_ACE_AWSNOOP_WRITE_CLEAN && tr.awunique)
+	begin
+		`uvm_error(tag, "WriteClean must deassert AWUNIQUE (Table D3-9)")
 		tr.monitor_error = 1;
 	end
 

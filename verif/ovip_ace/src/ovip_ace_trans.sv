@@ -90,12 +90,15 @@ class ovip_ace_trans extends ovip_axi_trans;
 			(domain == OVIP_ACE_DOMAIN_SYSTEM || domain == OVIP_ACE_DOMAIN_INNER_SHAREABLE || domain == OVIP_ACE_DOMAIN_OUTER_SHAREABLE);
 	}
 
-	// AWUNIQUE meaningful only with WriteEvict (AWSNOOP=0b101). For other
-	// write transactions Table D3-9 dictates per-trans rules; here we just
-	// keep AWUNIQUE LOW by default. The driver may override for WriteEvict.
+	// AWUNIQUE per Table D3-9: WriteEvict (AWSNOOP=0b101) must assert it and
+	// WriteClean (AWSNOOP=0b010) must deassert it. Every other write may
+	// assert it: it is LOW unless the caller constrains it to 1.
 	constraint c_awunique_default {
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] != 3'b101) ->
+		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101) ->
+			(awunique == 1'b1);
+		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b010) ->
 			(awunique == 1'b0);
+		soft awunique == (direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101);
 	}
 
 

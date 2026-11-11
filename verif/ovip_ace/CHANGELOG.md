@@ -33,6 +33,13 @@ breaks are called out explicitly in their changelog entry.
   write type against the domains of the table now: WriteLineUnique and Evict
   need Inner or Outer Shareable, and WriteClean, WriteBack and WriteEvict
   must not use System.
+- The AWUNIQUE rule was the reverse of Table D3-9. The monitor reported
+  AWUNIQUE HIGH on every write but WriteEvict, and accepted a WriteEvict
+  with AWUNIQUE LOW. It reports a WriteEvict with AWUNIQUE LOW and a
+  WriteClean with AWUNIQUE HIGH now, and nothing else: the other writes may
+  assert it. `ovip_ace_trans::c_awunique_default` follows the same table:
+  1 for WriteEvict, 0 for WriteClean, and 0 for the other writes unless the
+  caller constrains `awunique` to 1.
 
 ## [0.1.2] -- 2026-10-26
 
