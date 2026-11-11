@@ -48,24 +48,35 @@ class ovip_apb_gap_seq extends ovip_apb_base_master_sequence;
 endclass : ovip_apb_gap_seq
 
 
-// One write to 0x50.
+// One write to 0x50. The item stays in `tr`, and a second start() sends the
+// same item again.
 class ovip_apb_one_write_seq extends ovip_apb_base_master_sequence;
 	`uvm_object_utils(ovip_apb_one_write_seq)
+
+	ovip_apb_trans tr;
 
 	function new(string name = "ovip_apb_one_write_seq");
 		super.new(name);
 	endfunction
 
 	virtual task body();
-		bit slverr;
-		apb_write('h50, 32'h5050_5050, , , slverr);
+		if(tr == null)
+		begin
+			tr = ovip_apb_trans::type_id::create("wr_tr");
+			tr.addr  = 'h50;
+			tr.write = 1;
+			tr.wdata = 32'h5050_5050;
+			tr.strb  = '1;
+		end
+		send(tr);
 	endtask
 endclass : ovip_apb_one_write_seq
 
 
-// Two resets that meet the master driver while it holds an item and drives
-// nothing. The sequences keep running. After each release the bus must
-// carry no transfer from before the reset, and the traffic must go on.
+// Resets that meet the master driver while it holds an item. The sequences
+// keep running. In the first two the driver drives nothing: after the
+// release the bus must carry no transfer from before the reset, and the
+// traffic must go on.
 //   1. A reset in the idle gap after a transfer. The driver has finished
 //      the transfer and waits delay_until_next_trans cycles before it takes
 //      the next item. It must not drive the finished transfer again: the
@@ -77,6 +88,9 @@ endclass : ovip_apb_one_write_seq
 //      driver's two threads wakes first on that edge is the simulator's
 //      choice, so this part guards the path and passes on some simulators
 //      with a driver that keeps the item.
+//   3. A reset in the ACCESS of an item that was sent, and finished, once
+//      before. The driver releases it at the reset, and its
+//      transaction_finished must read 0: this transfer did not finish.
 class ovip_apb_mid_test_reset_gap_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_mid_test_reset_gap_test)
 
@@ -105,11 +119,13 @@ class ovip_apb_mid_test_reset_gap_test extends ovip_apb_base_test;
 		virtual ovip_apb_agent_if vif = req_agent.mon.vif;
 		ovip_apb_gap_seq       gap_seq = ovip_apb_gap_seq::type_id::create("gap_seq");
 		ovip_apb_one_write_seq one_seq = ovip_apb_one_write_seq::type_id::create("one_seq");
+		ovip_apb_one_write_seq again   = ovip_apb_one_write_seq::type_id::create("again");
 		ovip_apb_simple_rw_seq post    = ovip_apb_simple_rw_seq::type_id::create("post");
 		ovip_apb_addr_t        exp_addr[4]  = '{'h10, 'h20, 'h10, 'h20};
 		bit                    exp_write[4] = '{1, 1, 0, 0};
 		bit                    gap_seq_done = 0;
 		bit                    one_seq_done = 0;
+		bit                    again_done = 0;
 		int                    psel_in_reset = 0;
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -176,6 +192,30 @@ class ovip_apb_mid_test_reset_gap_test extends ovip_apb_base_test;
 		foreach(req_seen.seen[ii])
 			if(req_seen.seen[ii].addr == 'h50)
 				`uvm_error("MID_RST_TEST", $sformatf("the reset under a held item: the write to 0x50 from before the reset is on the bus: %s", req_seen.seen[ii].convert2string()))
+
+		// 3. the reset in the ACCESS of an item that finished once before
+		slave_seq.set_wait_states(6, 6);
+		again.start(req_agent.master_sqr);
+		if(!again.tr.transaction_finished)
+			`uvm_error("MID_RST_TEST", "the write that completed does not have transaction_finished set")
+		fork
+			begin
+				again.start(req_agent.master_sqr);
+				again_done = 1;
+			end
+		join_none
+		@(vif.monitor_cb iff (vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable === 1'b1 && vif.monitor_cb.pready === 1'b0));
+		#200ps;
+		`uvm_info("MID_RST_TEST", "=== reset in the ACCESS of an item that finished once before ===", UVM_LOW)
+		force_presetn(0);
+		repeat(3) @(posedge vif.pclk);
+		#200ps;
+		force_presetn(1);
+		repeat(4) @(posedge vif.pclk);
+		if(!again_done)
+			`uvm_error("MID_RST_TEST", "the reset in ACCESS: the driver did not release the item at the reset")
+		if(again.tr.transaction_finished)
+			`uvm_error("MID_RST_TEST", "the reset in ACCESS: the item still has transaction_finished set, from its first transfer")
 
 		phase.drop_objection(this);
 	endtask

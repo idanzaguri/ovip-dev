@@ -50,6 +50,9 @@ class ovip_apb_trans extends uvm_sequence_item;
 	// Driver/monitor state (not part of the wire payload).
 	// ------------------------------------------------------------------------
 
+	// 1 once the transfer completed. The master driver clears it when it
+	// takes the item, so after send() it is 0 for an item that a reset
+	// released before its completion.
 	bit transaction_finished;
 	bit monitor_error;
 

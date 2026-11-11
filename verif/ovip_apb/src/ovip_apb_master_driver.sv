@@ -134,9 +134,13 @@ task ovip_apb_master_driver::tx_driver();
 		begin
 			seq_item_port.get_next_item(req);
 			item_in_progress = 1;   // the sequencer's item from here to item_done, so a reset releases it
+			req.transaction_finished = 0;
 			@(vif.master_cb);
 		end
 		item_in_progress = 1;
+		// set at the completion: an item that a reset releases reads 0, also
+		// one that finished in an earlier send
+		req.transaction_finished = 0;
 		void'(check_trans_validity(req));
 		drive_transfer(req);
 		seq_item_port.item_done();

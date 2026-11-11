@@ -132,6 +132,11 @@ breaks are called out explicitly in their changelog entry.
   that edge. 0.3.0 fixed the later edges of a transfer only. The monitor
   now tests PRESETn where it detects a SETUP cycle, from IDLE and on the
   cycle after a completion, and the slave driver does the same.
+- The master driver set `transaction_finished` of an item at its
+  completion and never cleared it, so an item that was sent a second time
+  and cut by a reset still read 1. The driver clears the flag when it
+  takes an item: after `send()` it is 1 for a transfer that completed and
+  0 for an item that a reset released.
 - `ovip_apb_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
   gave a config with every field at its default. They carry every field
   now.
@@ -147,6 +152,8 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_apb_mid_test_reset_gap_test`: a reset in the gap after a transfer,
   and a reset on the clock edge the driver waits for with a new item. The
   sequences keep running; the bus must carry their transfers and no other.
+  A third reset cuts, in ACCESS, an item that finished once before: its
+  `transaction_finished` must read 0.
 - `ovip_apb_fsm_violation_test`: reads that the test drives on the wires
   with a SETUP of two cycles (0 to 3 wait states), an ACCESS cut short by
   a new SETUP or by IDLE, PSEL and PENABLE HIGH for three cycles with no
