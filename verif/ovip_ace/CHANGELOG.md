@@ -26,6 +26,13 @@ breaks are called out explicitly in their changelog entry.
   line. The VIP slave then answered it with SLVERR. Table D3-10 allows WRAP
   with the address aligned to AxSIZE. The monitor reports only a FIXED burst
   now, and requires the cache line alignment only of an INCR burst.
+- The monitor reported a Non-shareable WriteClean, WriteBack or WriteEvict
+  as "must use Inner/Outer Shareable AxDOMAIN". The VIP slave then answered
+  it with SLVERR and did not commit the write to its memory. Table D3-8
+  allows the Non-shareable domain for these three. The monitor checks each
+  write type against the domains of the table now: WriteLineUnique and Evict
+  need Inner or Outer Shareable, and WriteClean, WriteBack and WriteEvict
+  must not use System.
 
 ## [0.1.2] -- 2026-10-26
 

@@ -455,13 +455,27 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 		return;
 	end
 
-	// Coherent writes (AWSNOOP != 0b000) require a shareable domain (D3.1.1).
-	if(tr.snoop[2:0] != OVIP_ACE_AWSNOOP_WRITE_NO_SNOOP_OR_WRITE_UNIQUE &&
-	   !(tr.domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE}))
-	begin
-		`uvm_error(tag, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (D3.1.1)", tr.transaction_name(), tr.domain.name()))
-		tr.monitor_error = 1;
-	end
+	// AWDOMAIN per write type (Table D3-8). WriteLineUnique and Evict require
+	// an Inner/Outer Shareable domain. WriteClean, WriteBack and WriteEvict may
+	// also be Non-shareable. AWSNOOP 0b000 is legal in every domain.
+	case(s)
+		OVIP_ACE_AWSNOOP_WRITE_LINE_UNIQUE,
+		OVIP_ACE_AWSNOOP_EVICT:
+			if(!(tr.domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE}))
+			begin
+				`uvm_error(tag, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (Table D3-8)", tr.transaction_name(), tr.domain.name()))
+				tr.monitor_error = 1;
+			end
+		OVIP_ACE_AWSNOOP_WRITE_CLEAN,
+		OVIP_ACE_AWSNOOP_WRITE_BACK,
+		OVIP_ACE_AWSNOOP_WRITE_EVICT:
+			if(tr.domain == OVIP_ACE_DOMAIN_SYSTEM)
+			begin
+				`uvm_error(tag, $sformatf("%s must not use the System AxDOMAIN (Table D3-8)", tr.transaction_name()))
+				tr.monitor_error = 1;
+			end
+		default: ;
+	endcase
 
 	// AWUNIQUE is only meaningful on WriteEvict (Table D3-9); on any other
 	// write it must be LOW.
