@@ -198,6 +198,10 @@ breaks are called out explicitly in their changelog entry.
   `protocol_type` sends AXI4 traffic, and sets
   `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. `len_width` stays as
   it is: `check_config` does not require 4 on AXI3.
+- `ovip_axi_scoreboard` reports an actual transaction with no expected one
+  (`AXI_SB/UNEXPECTED`) at `check_phase`, where it reported it on arrival.
+  See the fix below. What to do: nothing, unless a bench relied on the
+  time of that message.
 
 ### Fixed -- VIP
 
@@ -215,6 +219,16 @@ breaks are called out explicitly in their changelog entry.
   beats. Every randomized read ended in UVM_FATAL, because the constraints
   of `ovip_axi_trans` give one `data_delay` entry per beat. The check
   applies to writes only now.
+- `ovip_axi_scoreboard` depended on the arrival order: an actual
+  transaction that arrived before its expected one was `AXI_SB/UNEXPECTED`,
+  and the expected one became `AXI_SB/ORPHAN`. Two monitors publish a
+  transaction when it completes, and it completes on the slave side of a
+  DUT first, so the wiring of the header (expected from the master side,
+  actual from the slave side) failed on every transaction. An actual item
+  now waits in a FIFO per direction and ID, as the expected items do, and
+  is compared when its expected item arrives. `check_phase` reports what is
+  left on either side. The compare is in the new protected function
+  `compare_pair()`. README: a new section "Scoreboard".
 - README: `protocol_type`, `interface_type`, `len_width`,
   `wr_resp_out_of_order_depth` and `trust_me_i_am_an_engineer` were in no
   document. The new section "Agent Configuration" has the first three, the
@@ -244,6 +258,10 @@ breaks are called out explicitly in their changelog entry.
   after the release and after a second reset. A bytestream write that a
   third reset cuts returns with `all_okay()` 0, and its bytes go through
   afterwards.
+- `ovip_axi_scoreboard_test`: a scoreboard on the two monitors of the
+  testbench in each role matches every transaction, and one fed by hand
+  shows a match in both arrival orders, a mismatch, an orphan and an
+  unexpected item.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors

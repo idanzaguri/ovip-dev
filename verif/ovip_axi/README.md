@@ -397,6 +397,39 @@ slave_cfg.trans_log_combined_file  = "all_trans.log";  // same path -> interleav
 This produces `master0_trans.log`, `slave0_trans.log`, and a combined
 `all_trans.log` with both agents' transactions ordered by completion time.
 
+## Scoreboard
+
+`ovip_axi_scoreboard` compares two streams of transactions: "expected" on
+`exp_ap` and "actual" on `act_ap`. The usual sources are the monitors on the
+two sides of a DUT, or a predictor and a monitor:
+
+```systemverilog
+master_agent.mon.analysis_port.connect(scoreboard.exp_ap);
+slave_agent.mon.analysis_port.connect(scoreboard.act_ap);
+```
+
+It pairs the transactions per direction and per ID, in the order each side
+delivers them. The two sides may arrive in any order: an item whose partner
+is not there yet waits, and is compared when the partner arrives. So it does
+not matter which monitor publishes a transaction first, or how long the DUT
+takes between its two sides.
+
+A pair is compared with `ovip_axi_trans::compare()`: every field that maps
+to an interface signal, the ID and the whole of every data beat included.
+That fits two monitors on one bus, or a DUT that passes the IDs and the data
+through unchanged.
+
+| Report | When | Meaning |
+|---|---|---|
+| `AXI_SB/MISMATCH` | when the second item of a pair arrives | The pair differs. The message lists the fields, from `ovip_axi_trans::diff()`. |
+| `AXI_SB/ORPHAN` | `check_phase` | An expected transaction with no actual one. |
+| `AXI_SB/UNEXPECTED` | `check_phase` | An actual transaction with no expected one. |
+
+The counters `matched`, `mismatches`, `orphans` and `unexpected` hold the
+totals, and `report_phase` prints them. Set `defensive_copy_expected = 1`
+when the source of the expected items uses one object again for the next
+transaction. `ovip_axi_scoreboard_test` is the proof.
+
 ## Writing Sequences
 
 This section is about writing your own master-side and slave-side sequences against the VIP. The two sides follow different conventions; both are important to internalize before extending the testbench.

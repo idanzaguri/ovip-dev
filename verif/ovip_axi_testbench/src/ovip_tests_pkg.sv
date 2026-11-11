@@ -48,4 +48,5 @@ package ovip_tests_pkg;
 	`include "ovip_axi_master_item_test.sv"
 	`include "ovip_axi_mid_test_reset_dropped_items_test.sv"
 	`include "ovip_axi3_burst_len_test.sv"
+	`include "ovip_axi_scoreboard_test.sv"
 endpackage : ovip_tests_pkg
