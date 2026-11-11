@@ -3,11 +3,17 @@
 
 // The transaction log (cfg.enable_trans_log), TABLE format. Both agents
 // write their own file, REQ_trans.log and COMP_trans.log, in the run
-// directory. After 8 writes and their read-backs with 3 wait states each,
-// the test reads the two files back:
-//   - each has the header line and one line per transfer,
-//   - on every line the waits column and the setup_time column start where
-//     their names start in the header.
+// directory, through 8 writes and their read-backs with 3 wait states each.
+//   - A line of ovip_apb_trans::log_line() has its waits column and its
+//     setup_time column where their names start in log_header().
+//   - The time stamps of a transaction are in ns with their fraction: a
+//     setup_time of 7.5 is printed as 7.500ns.
+//   - The loggers print the times themselves and leave the %t format of
+//     the simulation as tb.sv set it, one decimal and "ns".
+//   - The test reads the two files back: each has the header line and one
+//     line per transfer, with the columns under their names. This part is
+//     not run on Verilator, where the files cannot be read back before
+//     they are closed.
 class ovip_apb_trans_log_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_trans_log_test)
 
@@ -57,26 +63,28 @@ class ovip_apb_trans_log_test extends ovip_apb_base_test;
 		return line[pos-1] == " " && line[pos] != " ";
 	endfunction
 
+	// The waits and setup_time columns of `line` start where their names
+	// start in `header`.
+	function void check_columns(string what, string header, string line);
+		int waits_pos = find(header, "waits");
+		int setup_pos = find(header, "setup_time");
+		if(waits_pos < 0 || setup_pos < 0)
+			`uvm_error("LOG_TEST", $sformatf("%s: no waits or setup_time column in the header '%s'", what, header))
+		else if(!column_starts_at(line, waits_pos) || !column_starts_at(line, setup_pos))
+			`uvm_error("LOG_TEST", $sformatf("%s: the waits and setup_time columns are not under their names in the header:\n%s\n%s", what, header, line))
+	endfunction
+
 	function void check_log(string file_name, int transfers);
 		string lines[$];
-		int waits_pos, setup_pos;
 		read_lines(file_name, lines);
 		if(lines.size() != transfers + 1)
 		begin
 			`uvm_error("LOG_TEST", $sformatf("%s has %0d line(s), expected the header and %0d transfers", file_name, lines.size(), transfers))
 			return;
 		end
-		waits_pos = find(lines[0], "waits");
-		setup_pos = find(lines[0], "setup_time");
-		if(waits_pos < 0 || setup_pos < 0)
-		begin
-			`uvm_error("LOG_TEST", $sformatf("%s: no waits or setup_time column in the header '%s'", file_name, lines[0]))
-			return;
-		end
 		for(int ii = 1; ii < lines.size(); ii++)
-			if(!column_starts_at(lines[ii], waits_pos) || !column_starts_at(lines[ii], setup_pos))
-				`uvm_error("LOG_TEST", $sformatf("%s line %0d: the waits and setup_time columns are not under their names in the header:\n%s\n%s", file_name, ii + 1, lines[0], lines[ii]))
-		`uvm_info("LOG_TEST", $sformatf("%s: the header and %0d lines, the columns under their names", file_name, transfers), UVM_LOW)
+			check_columns($sformatf("%s line %0d", file_name, ii + 1), lines[0], lines[ii]);
+		`uvm_info("LOG_TEST", $sformatf("%s: the header and %0d lines", file_name, transfers), UVM_LOW)
 	endfunction
 
 	task main_phase(uvm_phase phase);
@@ -89,10 +97,32 @@ class ovip_apb_trans_log_test extends ovip_apb_base_test;
 		seq.start(req_agent.master_sqr);
 		#200ns;
 
-		// the loggers keep their files open until final_phase
+		// a line under its header, with a time stamp between two whole ns
+		begin
+			ovip_apb_trans tr = ovip_apb_trans::type_id::create("tr");
+			string line;
+			tr.num_wait_states = 3;
+			tr.setup_time      = 7.5;
+			line = tr.log_line();
+			check_columns("log_line()", tr.log_header(), line);
+			if(find(line, " 7.500ns") < 0)
+				`uvm_error("LOG_TEST", $sformatf("a setup_time of 7.5 ns is not in the log line as 7.500ns: '%s'", line))
+		end
+
+		// the %t format of tb.sv
+		begin
+			string now      = $sformatf("%0t", $realtime);
+			string expected = $sformatf("%0.1fns", $realtime);
+			if(now != expected)
+				`uvm_error("LOG_TEST", $sformatf("%%0t prints the time as '%s', expected '%s': the %%t format of the simulation was changed", now, expected))
+		end
+
+`ifndef VERILATOR
+		// the two files; the loggers keep them open until final_phase
 		$fflush();
 		check_log("REQ_trans.log", 16);
 		check_log("COMP_trans.log", 16);
+`endif
 		phase.drop_objection(this);
 	endtask
 endclass : ovip_apb_trans_log_test

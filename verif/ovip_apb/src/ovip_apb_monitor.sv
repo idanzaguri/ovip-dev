@@ -292,7 +292,7 @@ endtask : track_transfer
 function ovip_apb_trans ovip_apb_monitor::sample_request();
 	ovip_apb_trans tr = ovip_apb_trans::type_id::create("apb_tr");
 	tr.bus_width  = cfg.data_width;
-	tr.setup_time = $time;
+	tr.setup_time = $realtime;
 	tr.addr  = vif.monitor_cb.paddr & ADDR_MASK;
 	tr.write = (vif.monitor_cb.pwrite === 1'b1);
 	tr.prot  = cfg.pprot_en ? ovip_apb_prot_t'(vif.monitor_cb.pprot) : '0;
@@ -362,7 +362,7 @@ endfunction : request_stable
 
 
 function void ovip_apb_monitor::close_and_publish(ovip_apb_trans tr);
-	tr.complete_time        = $time;
+	tr.complete_time        = $realtime;
 	tr.transaction_finished = 1;
 	`uvm_info({MESSAGE_TAG, "APB_MON"}, tr.convert2string(), UVM_LOW)
 	analysis_port.write(tr);

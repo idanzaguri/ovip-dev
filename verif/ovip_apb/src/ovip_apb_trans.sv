@@ -58,9 +58,10 @@ class ovip_apb_trans extends uvm_sequence_item;
 	int bus_width;
 
 	// Observability timestamps: SETUP-cycle sample time and completion
-	// (PSEL && PENABLE && PREADY) sample time.
-	time setup_time;
-	time complete_time;
+	// (PSEL && PENABLE && PREADY) sample time, in ns with their fraction
+	// ($realtime in ovip_apb_pkg, whose time unit is 1 ns).
+	realtime setup_time;
+	realtime complete_time;
 
 	// ------------------------------------------------------------------------
 	// Constraints.
@@ -177,7 +178,7 @@ class ovip_apb_trans extends uvm_sequence_item;
 			$sformatf("%0h", prot),
 			slverr ? "SLVERR" : "OKAY",
 			num_wait_states,
-			$sformatf("%0t", setup_time));
+			$sformatf("%0.3fns", setup_time));
 	endfunction : log_line
 
 endclass : ovip_apb_trans

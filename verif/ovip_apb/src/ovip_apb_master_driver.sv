@@ -184,7 +184,7 @@ task ovip_apb_master_driver::drive_transfer(ovip_apb_trans tr);
 		vif.master_cb.pwdata <= '0;
 		vif.master_cb.pstrb  <= '0;
 	end
-	tr.setup_time = $time;
+	tr.setup_time = $realtime;
 	@(vif.master_cb);
 
 	// ACCESS phase: PENABLE HIGH, everything else held stable until PREADY.
@@ -195,7 +195,7 @@ task ovip_apb_master_driver::drive_transfer(ovip_apb_trans tr);
 	if(!tr.write)
 		tr.rdata = vif.master_cb.prdata & DATA_MASK;
 	tr.slverr = cfg.pslverr_en ? bit'(vif.master_cb.pslverr) : 1'b0;
-	tr.complete_time        = $time;
+	tr.complete_time        = $realtime;
 	tr.transaction_finished = 1;
 endtask : drive_transfer
 

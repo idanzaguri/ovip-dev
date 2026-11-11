@@ -41,6 +41,18 @@ breaks are called out explicitly in their changelog entry.
   first. The protected `decompose_addr` and the memory word size it used
   are gone: a subclass that called it uses `bus_aligned_addr(req)`. A
   write with every strobe LOW no longer creates the line in the memory.
+- `setup_time` and `complete_time` of `ovip_apb_trans` are `realtime`
+  fields, filled from `$realtime`: ns with their fraction. They were
+  `time` fields filled from `$time`, whole ns, so on a clock with edges
+  off whole ns a completion at 7.5 ns was stamped 8. Code that copies them
+  into a `time` variable or prints them with `%t` or `%0d` needs a change:
+  the value is a real number of ns, `%0.3f` prints it.
+- The transaction logger prints its times itself, in ns with three
+  decimals, and no longer calls `$timeformat`. It set the `%t` format of
+  the whole simulation at start of simulation, so with a logger on, every
+  `%t` of the testbench and the time in UVM's messages changed to three
+  decimals. The log lines look as before. A testbench that relied on that
+  format calls `$timeformat(-9, 3, "ns", 0)` itself.
 
 ### Fixed -- VIP
 
@@ -145,9 +157,12 @@ breaks are called out explicitly in their changelog entry.
   have no wait state. `ovip_apb_slave_seq_no_pre_body_test`: the sequence
   started with `call_pre_post = 0` and its knobs left alone; every
   transfer must have 2 wait states and the read-backs their own data.
-- `ovip_apb_trans_log_test`: both agents with `enable_trans_log`. The test
-  reads the two log files back: the header and one line per transfer, and
-  on every line the waits and setup_time columns under their names.
+- `ovip_apb_trans_log_test`: both agents with `enable_trans_log`. A line
+  of `log_line()` must have its waits and setup_time columns under their
+  names in `log_header()`, a `setup_time` of 7.5 must be logged as
+  7.500ns, and `%t` must keep the format that `tb.sv` set. The test also
+  reads the two log files back, the header and one line per transfer
+  (not on Verilator).
 
 ## [0.3.0] -- 2026-10-26
 
