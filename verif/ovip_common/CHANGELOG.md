@@ -25,6 +25,9 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `ovip_mem::write_bytestream` with byte enables of another length than
   the data dropped the bytes past the last enable in silence. It reports
   `MEM/BAD_ACCESS` and writes nothing now, as `ovip_mem_space` does.
+- `ovip_mem_space::add_striped_region` took a sub listed twice in one
+  stripe, and two chunks of the region then landed on the same bytes of
+  that sub. It is refused with `MEM_SPACE/BAD_REGION` now.
 
 ## [0.5.0] -- 2026-10-26
 

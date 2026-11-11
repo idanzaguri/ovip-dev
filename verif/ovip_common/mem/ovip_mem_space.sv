@@ -127,6 +127,15 @@ function void ovip_mem_space::add_striped_region(string name, addr_t base, addr_
 		`uvm_fatal("MEM_SPACE/BAD_REGION", $sformatf("region '%s': a striped region needs at least one sub", name))
 		return;
 	end
+	// each sub holds chunk (k div N) of its own at one place, so a sub listed
+	// twice would get two system chunks on the same bytes
+	foreach (stripe_subs[i])
+		for (int j = i + 1; j < stripe_subs.size(); j++)
+			if (stripe_subs[i] == stripe_subs[j])
+			begin
+				`uvm_fatal("MEM_SPACE/BAD_REGION", $sformatf("region '%s': sub %0d is listed twice in the stripe", name, stripe_subs[i]))
+				return;
+			end
 	r.name = name; r.base = base; r.size = size; r.subs = stripe_subs; r.sub_base = sub_base; r.granule = granule;
 	if (!insert_region(r)) return;
 	// each sub holds its chunks packed from sub_base: chunk k lands on sub

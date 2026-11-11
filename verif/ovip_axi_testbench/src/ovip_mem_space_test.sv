@@ -5,7 +5,7 @@
 // random fill, the compare, the refusal of a hole and of an overlapping
 // region, and the valid ranges every region puts on its sub-memory. Then the
 // corners: a boundary inside a memory word, the top of the address space,
-// byte enables of another length than the data.
+// byte enables of another length than the data, a sub listed twice in a stripe.
 
 // Swallows one message id (an error or a fatal) and counts it.
 class ovip_mem_space_catcher extends uvm_report_catcher;
@@ -308,6 +308,20 @@ class ovip_mem_space_test extends uvm_test;
 			cmem[6].write_bytestream('h100, w, be);
 			uvm_report_cb::delete(null, catcher);
 			expect_ok(catcher.caught == 1 && cmem[6].num_lines() == 0, "8 data bytes with 4 byte enables report MEM/BAD_ACCESS and write nothing");
+		end
+
+		// a sub listed twice in a stripe is refused
+		begin
+			ovip_mem_space_catcher catcher = new("dup", "MEM_SPACE/BAD_REGION");
+			ovip_mem_space sp = cspace[3];
+			int stripe[$];
+			int i0 = sp.add_sub(cmem[6]);
+			int i1 = sp.add_sub(cmem[7]);
+			stripe = '{i0, i1, i0};
+			uvm_report_cb::add(null, catcher);
+			sp.add_striped_region("dup", 'h40000, 12, stripe, 4);
+			uvm_report_cb::delete(null, catcher);
+			expect_ok(catcher.caught == 1 && sp.num_regions() == 0, "a stripe that lists a sub twice reports MEM_SPACE/BAD_REGION");
 		end
 
 		`uvm_info("MEM_SPACE_TEST", $sformatf("%0d checks", checks), UVM_LOW)
