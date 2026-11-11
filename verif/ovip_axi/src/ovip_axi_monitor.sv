@@ -461,7 +461,7 @@ function void ovip_axi_monitor::check_data_phase(ovip_axi_trans tr);
 	if(cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE)
 	begin
 		if(tr.resp == OVIP_AXI_RESP_EXOKAY)
-			`uvm_error("AXI_MON", "EXOKAY response is not supported on AXI4-Lite")
+			`uvm_error({MESSAGE_TAG, "AXI_MON"}, "EXOKAY response is not supported on AXI4-Lite")
 		return;
 	end
 
@@ -489,7 +489,7 @@ endfunction : check_data_phase
 function void ovip_axi_monitor::check_write_response(ovip_axi_trans tr);
 
 	if(cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE && tr.resp == OVIP_AXI_RESP_EXOKAY)
-		`uvm_error("AXI_MON", "EXOKAY response is not supported on AXI4-Lite")
+		`uvm_error({MESSAGE_TAG, "AXI_MON"}, "EXOKAY response is not supported on AXI4-Lite")
 
 endfunction : check_write_response
 
@@ -543,7 +543,7 @@ function void ovip_axi_monitor::sample_write_data(ovip_axi_trans tr);
 		string err_msg[$];
 		if(!tr.check_strb(tr.burst_index, tr.burst_index, err_msg))
 		begin
-			`uvm_error("AXI_MON/INVALID_WSTRB", err_msg[0])
+			`uvm_error({MESSAGE_TAG, "AXI_MON/INVALID_WSTRB"}, err_msg[0])
 			tr.monitor_error = 1;
 		end
 
@@ -1047,16 +1047,16 @@ function void ovip_axi_monitor::report_phase(uvm_phase phase);
 	super.report_phase(phase);
 
 	foreach(outstanding_rd_trans[id,ii])
-		`uvm_error("AXI_MON/INCOMPLETE_RD_TRANS",$sformatf("Transactions did not complete before the test was terminated: %s", outstanding_rd_trans[id][ii].convert2string()) )
+		`uvm_error({MESSAGE_TAG, "AXI_MON/INCOMPLETE_RD_TRANS"}, $sformatf("Transactions did not complete before the test was terminated: %s", outstanding_rd_trans[id][ii].convert2string()) )
 
 	foreach(outstanding_wr_trans[id,ii])
-		`uvm_error("AXI_MON/INCOMPLETE_WR_TRANS",$sformatf("Transactions did not complete before the test was terminated: %s", outstanding_wr_trans[id][ii].convert2string()) )
+		`uvm_error({MESSAGE_TAG, "AXI_MON/INCOMPLETE_WR_TRANS"}, $sformatf("Transactions did not complete before the test was terminated: %s", outstanding_wr_trans[id][ii].convert2string()) )
 
 	foreach(outstanding_wr_trans_wo_addr_phase[id,ii])
-		`uvm_error("AXI_MON/INCOMPLETE_WR_TRANS",$sformatf("Transactions did not complete(missing address phase) before the test was terminated: %s", outstanding_wr_trans_wo_addr_phase[id][ii].convert2string()))
+		`uvm_error({MESSAGE_TAG, "AXI_MON/INCOMPLETE_WR_TRANS"}, $sformatf("Transactions did not complete(missing address phase) before the test was terminated: %s", outstanding_wr_trans_wo_addr_phase[id][ii].convert2string()))
 
 	foreach(wr_trans_waiting_for_response[id,ii])
-		`uvm_error("AXI_MON/INCOMPLETE_WR_TRANS",$sformatf("Transactions did not complete(missing response) before the test was terminated: %s", wr_trans_waiting_for_response[id][ii].convert2string()) )
+		`uvm_error({MESSAGE_TAG, "AXI_MON/INCOMPLETE_WR_TRANS"}, $sformatf("Transactions did not complete(missing response) before the test was terminated: %s", wr_trans_waiting_for_response[id][ii].convert2string()) )
 endfunction : report_phase
 
 `endif

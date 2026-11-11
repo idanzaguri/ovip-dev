@@ -32,7 +32,7 @@ task ovip_axi_monitor::aw_channel_signal_stability_check();
 				end
 			end
 
-			if(!vif.monitor_cb.awvalid) begin `uvm_error("AXI_MON/STABILITY_CHECK", "AWVALID was de-asserted before the transfer was sampled!") break; end
+			if(!vif.monitor_cb.awvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "AWVALID was de-asserted before the transfer was sampled!") break; end
 			if(vif.monitor_cb.awready) break;
 			@(vif.monitor_cb);
 			if(!vif.monitor_cb.aresetn) break;   // a reset ends the transfer: rst_monitor drops it
@@ -60,7 +60,7 @@ task ovip_axi_monitor::w_channel_signal_stability_check();
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(wuser, WUSER )
 			end
 
-			if(!vif.monitor_cb.wvalid) begin `uvm_error("AXI_MON/STABILITY_CHECK", "WVALID was de-asserted before the transfer was sampled!") break; end
+			if(!vif.monitor_cb.wvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "WVALID was de-asserted before the transfer was sampled!") break; end
 			if(vif.monitor_cb.wready) break;
 			@(vif.monitor_cb);
 			if(!vif.monitor_cb.aresetn) break;   // a reset ends the transfer: rst_monitor drops it
@@ -88,7 +88,7 @@ task ovip_axi_monitor::b_channel_signal_stability_check();
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(buser ,BUSER)
 			end
 
-			if(!vif.monitor_cb.bvalid) begin `uvm_error("AXI_MON/STABILITY_CHECK", "BVALID was de-asserted before the transfer was sampled!") break; end
+			if(!vif.monitor_cb.bvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "BVALID was de-asserted before the transfer was sampled!") break; end
 			if(vif.monitor_cb.bready) break;
 			@(vif.monitor_cb);
 			if(!vif.monitor_cb.aresetn) break;   // a reset ends the transfer: rst_monitor drops it
@@ -129,7 +129,7 @@ task ovip_axi_monitor::ar_channel_signal_stability_check();
 				end
 			end
 
-			if(!vif.monitor_cb.arvalid) begin `uvm_error("AXI_MON/STABILITY_CHECK", "ARVALID was de-asserted before the transfer was sampled!") break; end
+			if(!vif.monitor_cb.arvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "ARVALID was de-asserted before the transfer was sampled!") break; end
 			if(vif.monitor_cb.arready) break;
 			@(vif.monitor_cb);
 			if(!vif.monitor_cb.aresetn) break;   // a reset ends the transfer: rst_monitor drops it
@@ -163,7 +163,7 @@ task ovip_axi_monitor::r_channel_signal_stability_check();
 				if(sampling_array[0].got_last_beat) `OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(resp, RRESP)
 			end
 
-			if(!vif.monitor_cb.rvalid) begin `uvm_error("AXI_MON/STABILITY_CHECK", "RVALID was de-asserted before the transfer was sampled!") break; end
+			if(!vif.monitor_cb.rvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "RVALID was de-asserted before the transfer was sampled!") break; end
 			if(vif.monitor_cb.rready) break;
 			@(vif.monitor_cb);
 			if(!vif.monitor_cb.aresetn) break;   // a reset ends the transfer: rst_monitor drops it

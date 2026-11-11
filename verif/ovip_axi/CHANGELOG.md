@@ -25,11 +25,24 @@ breaks are called out explicitly in their changelog entry.
   the `%t` format of the whole simulation before. A bench that relied on it
   calls `$timeformat` itself.
 
+### Fixed -- VIP
+
+- Every `AXI_MON` message ID of the monitor carries the `agent_tag` prefix.
+  The X/Z check, the stability check, `AXI_MON/INCOMPLETE_RD_TRANS`,
+  `AXI_MON/INCOMPLETE_WR_TRANS`, the `AXI_MON/INVALID_WSTRB` of a single
+  beat and the AXI4-Lite EXOKAY error were reported without it, so with two
+  tagged agents these IDs did not name their agent. With an empty
+  `agent_tag` no ID changes.
+
 ### Added -- testbench
 
 - `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
   in `log_line()`, and the lines of a master's log file carry their five
   times in that form and in order.
+- `ovip_axi_monitor_checks_test`: scripted traffic on two passive agents
+  with the tags `M` and `S`, for the checks of the monitor that the VIP's
+  own drivers do not reach. Every expected error names its monitor by the
+  tag in the message ID.
 
 ### Changed -- testbench
 

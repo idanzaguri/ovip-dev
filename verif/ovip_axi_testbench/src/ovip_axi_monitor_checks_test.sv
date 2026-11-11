@@ -1,0 +1,256 @@
+// Scripted bus traffic on two passive agents, for the checks of the monitor
+// that the traffic of the VIP's own drivers does not reach. The test drives
+// the wires of both interfaces through their clocking blocks: one handshake
+// per call of aw(), w(), b(), ar() and r(), or signal by signal where a
+// scenario needs a stalled or an early VALID. Both monitors see the same bus,
+// so every error is expected twice. The agents carry the tags M and S, and an
+// expected error names its monitor by the tag in front of the message ID.
+
+class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
+
+	`uvm_component_utils(ovip_axi_monitor_checks_base_test)
+
+	function new(string name = "ovip_axi_monitor_checks_base_test", uvm_component parent);
+		super.new(name, parent);
+		is_master_active = UVM_PASSIVE;
+		is_slave_active  = UVM_PASSIVE;
+	endfunction : new
+
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
+		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+		master_cfg.agent_tag = "M";
+		slave_cfg.agent_tag  = "S";
+		// the two monitors report in an order that the simulator picks
+		custom_report_server.in_order = 0;
+	endfunction : build_phase
+
+	// No super.reset_phase: it waits for the reset release, and the wires are
+	// driven to their idle values before it, at time 0.
+	task reset_phase(uvm_phase phase);
+		phase.raise_objection(this);
+		drive_idle();
+		phase.drop_objection(this);
+	endtask : reset_phase
+
+	// No slave sequence: the slave agent is passive.
+	task run_phase(uvm_phase phase);
+	endtask : run_phase
+
+	// Every wire of both interfaces at zero.
+	task drive_idle();
+		master_vif.master_cb.awid     <= 0;
+		master_vif.master_cb.awaddr   <= 0;
+		master_vif.master_cb.awlen    <= 0;
+		master_vif.master_cb.awsize   <= 0;
+		master_vif.master_cb.awburst  <= 0;
+		master_vif.master_cb.awlock   <= 0;
+		master_vif.master_cb.awcache  <= 0;
+		master_vif.master_cb.awprot   <= 0;
+		master_vif.master_cb.awqos    <= 0;
+		master_vif.master_cb.awregion <= 0;
+		master_vif.master_cb.awuser   <= 0;
+		master_vif.master_cb.awvalid  <= 0;
+		master_vif.master_cb.wid      <= 0;
+		master_vif.master_cb.wdata    <= 0;
+		master_vif.master_cb.wstrb    <= 0;
+		master_vif.master_cb.wlast    <= 0;
+		master_vif.master_cb.wuser    <= 0;
+		master_vif.master_cb.wvalid   <= 0;
+		master_vif.master_cb.bready   <= 0;
+		master_vif.master_cb.arid     <= 0;
+		master_vif.master_cb.araddr   <= 0;
+		master_vif.master_cb.arlen    <= 0;
+		master_vif.master_cb.arsize   <= 0;
+		master_vif.master_cb.arburst  <= 0;
+		master_vif.master_cb.arlock   <= 0;
+		master_vif.master_cb.arcache  <= 0;
+		master_vif.master_cb.arprot   <= 0;
+		master_vif.master_cb.arqos    <= 0;
+		master_vif.master_cb.arregion <= 0;
+		master_vif.master_cb.aruser   <= 0;
+		master_vif.master_cb.arvalid  <= 0;
+		master_vif.master_cb.rready   <= 0;
+		slave_vif.slave_cb.awready    <= 0;
+		slave_vif.slave_cb.wready     <= 0;
+		slave_vif.slave_cb.bid        <= 0;
+		slave_vif.slave_cb.bresp      <= 0;
+		slave_vif.slave_cb.buser      <= 0;
+		slave_vif.slave_cb.bvalid     <= 0;
+		slave_vif.slave_cb.arready    <= 0;
+		slave_vif.slave_cb.rid        <= 0;
+		slave_vif.slave_cb.rdata      <= 0;
+		slave_vif.slave_cb.rresp      <= 0;
+		slave_vif.slave_cb.rlast      <= 0;
+		slave_vif.slave_cb.ruser      <= 0;
+		slave_vif.slave_cb.rvalid     <= 0;
+	endtask : drive_idle
+
+	// `n` clock cycles.
+	task cyc(int n = 1);
+		repeat(n) @(master_vif.master_cb);
+	endtask : cyc
+
+	// The payload of each channel, without its VALID.
+	task set_aw(ovip_axi_id_t id, ovip_axi_addr_t addr, bit [7:0] len = 0, ovip_axi_size_t size = OVIP_AXI_SIZE_8B, ovip_axi_burst_t burst = OVIP_AXI_BURST_INCR);
+		master_vif.master_cb.awid    <= id;
+		master_vif.master_cb.awaddr  <= addr;
+		master_vif.master_cb.awlen   <= len;
+		master_vif.master_cb.awsize  <= size;
+		master_vif.master_cb.awburst <= burst;
+	endtask : set_aw
+
+	task set_w(ovip_axi_id_t id, ovip_axi_data_t data, ovip_axi_strb_t strb, bit last);
+		master_vif.master_cb.wid   <= id;
+		master_vif.master_cb.wdata <= data;
+		master_vif.master_cb.wstrb <= strb;
+		master_vif.master_cb.wlast <= last;
+	endtask : set_w
+
+	task set_b(ovip_axi_id_t id, ovip_axi_resp_t resp = OVIP_AXI_RESP_OKAY);
+		slave_vif.slave_cb.bid   <= id;
+		slave_vif.slave_cb.bresp <= resp;
+	endtask : set_b
+
+	task set_ar(ovip_axi_id_t id, ovip_axi_addr_t addr, bit [7:0] len = 0, ovip_axi_size_t size = OVIP_AXI_SIZE_8B, ovip_axi_burst_t burst = OVIP_AXI_BURST_INCR);
+		master_vif.master_cb.arid    <= id;
+		master_vif.master_cb.araddr  <= addr;
+		master_vif.master_cb.arlen   <= len;
+		master_vif.master_cb.arsize  <= size;
+		master_vif.master_cb.arburst <= burst;
+	endtask : set_ar
+
+	task set_r(ovip_axi_id_t id, ovip_axi_data_t data, bit last, ovip_axi_resp_t resp = OVIP_AXI_RESP_OKAY);
+		slave_vif.slave_cb.rid   <= id;
+		slave_vif.slave_cb.rdata <= data;
+		slave_vif.slave_cb.rresp <= resp;
+		slave_vif.slave_cb.rlast <= last;
+	endtask : set_r
+
+	// One handshake of each channel: VALID and READY high for one cycle. The
+	// monitors sample it on the clock edge at which the task returns.
+	task aw(ovip_axi_id_t id, ovip_axi_addr_t addr, bit [7:0] len = 0, ovip_axi_size_t size = OVIP_AXI_SIZE_8B, ovip_axi_burst_t burst = OVIP_AXI_BURST_INCR);
+		set_aw(id, addr, len, size, burst);
+		master_vif.master_cb.awvalid <= 1;
+		slave_vif.slave_cb.awready   <= 1;
+		cyc();
+		master_vif.master_cb.awvalid <= 0;
+		slave_vif.slave_cb.awready   <= 0;
+	endtask : aw
+
+	task w(ovip_axi_id_t id, ovip_axi_data_t data, ovip_axi_strb_t strb, bit last);
+		set_w(id, data, strb, last);
+		master_vif.master_cb.wvalid <= 1;
+		slave_vif.slave_cb.wready   <= 1;
+		cyc();
+		master_vif.master_cb.wvalid <= 0;
+		slave_vif.slave_cb.wready   <= 0;
+	endtask : w
+
+	task b(ovip_axi_id_t id, ovip_axi_resp_t resp = OVIP_AXI_RESP_OKAY);
+		set_b(id, resp);
+		slave_vif.slave_cb.bvalid   <= 1;
+		master_vif.master_cb.bready <= 1;
+		cyc();
+		slave_vif.slave_cb.bvalid   <= 0;
+		master_vif.master_cb.bready <= 0;
+	endtask : b
+
+	task ar(ovip_axi_id_t id, ovip_axi_addr_t addr, bit [7:0] len = 0, ovip_axi_size_t size = OVIP_AXI_SIZE_8B, ovip_axi_burst_t burst = OVIP_AXI_BURST_INCR);
+		set_ar(id, addr, len, size, burst);
+		master_vif.master_cb.arvalid <= 1;
+		slave_vif.slave_cb.arready   <= 1;
+		cyc();
+		master_vif.master_cb.arvalid <= 0;
+		slave_vif.slave_cb.arready   <= 0;
+	endtask : ar
+
+	task r(ovip_axi_id_t id, ovip_axi_data_t data, bit last, ovip_axi_resp_t resp = OVIP_AXI_RESP_OKAY);
+		set_r(id, data, last, resp);
+		slave_vif.slave_cb.rvalid   <= 1;
+		master_vif.master_cb.rready <= 1;
+		cyc();
+		slave_vif.slave_cb.rvalid   <= 0;
+		master_vif.master_cb.rready <= 0;
+	endtask : r
+
+	// Expects the error `re` once from each monitor. `re` is a regular
+	// expression that starts at the message ID, after the tag of the agent.
+	function void expect_error(string re);
+		custom_report_server.expected_errors.push_back({"\\[M/", re});
+		custom_report_server.expected_errors.push_back({"\\[S/", re});
+	endfunction : expect_error
+
+	// Ends a scenario: the monitors see `n` more cycles, then every expected
+	// error that did not fire is reported.
+	task scenario_end(string name, int n = 4);
+		string missing[$];
+		cyc(n);
+		missing = custom_report_server.expected_errors;
+		custom_report_server.expected_errors.delete();
+		foreach(missing[ii])
+			`uvm_error("MON_CHECKS", $sformatf("%s: an expected error did not fire: %s", name, missing[ii]))
+		`uvm_info("MON_CHECKS", $sformatf("------------ %s: done ------------", name), UVM_LOW)
+	endtask : scenario_end
+
+endclass : ovip_axi_monitor_checks_base_test
+
+
+class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
+
+	`uvm_component_utils(ovip_axi_monitor_checks_test)
+
+	function new(string name = "ovip_axi_monitor_checks_test", uvm_component parent);
+		super.new(name, parent);
+	endfunction : new
+
+	// The message IDs of the stability check and of the strobe check of a beat
+	// carry the tag of their agent.
+	task scen_message_tags();
+		// AWID changes under a stalled AWVALID, then AWVALID falls with no handshake
+		expect_error("AXI_MON/STABILITY_CHECK\\] Signal AWID was changed before being sampled");
+		expect_error("AXI_MON/STABILITY_CHECK\\] AWVALID was de-asserted before the transfer was sampled");
+		set_aw(1, 'h100);
+		master_vif.master_cb.awvalid <= 1;
+		cyc();
+		master_vif.master_cb.awid <= 2;
+		cyc();
+		master_vif.master_cb.awvalid <= 0;
+		cyc(2);
+
+		// a 1-byte write at lane 0 with every strobe high
+		expect_error("AXI_MON/INVALID_WSTRB\\] invalid wstrb on beat 0");
+		aw(1, 'h100, 0, OVIP_AXI_SIZE_1B);
+		w(1, 'hAB, 'hFF, 1);
+		b(1);
+		scenario_end("message tags");
+	endtask : scen_message_tags
+
+	// What is left on the bus when the test ends: a read with no data, a
+	// write with no data and a write with no response. The monitors report
+	// them in report_phase, with the tag of their agent. This is the last
+	// scenario of the test.
+	task scen_incomplete_at_end();
+		aw(1, 'h100);
+		w(1, 'h11, 'hFF, 1);
+		aw(2, 'h200);
+		ar(3, 'h300);
+		cyc(4);
+		expect_error("AXI_MON/INCOMPLETE_RD_TRANS\\] Transactions did not complete before the test was terminated");
+		expect_error("AXI_MON/INCOMPLETE_WR_TRANS\\] Transactions did not complete before the test was terminated");
+		expect_error("AXI_MON/INCOMPLETE_WR_TRANS\\] Transactions did not complete\\(missing response\\) before the test was terminated");
+	endtask : scen_incomplete_at_end
+
+	task main_phase(uvm_phase phase);
+		super.main_phase(phase);
+		phase.raise_objection(this);
+		cyc(10); // past the reset of tb.sv
+
+		scen_message_tags();
+		scen_incomplete_at_end();
+
+		phase.drop_objection(this);
+	endtask : main_phase
+
+endclass : ovip_axi_monitor_checks_test

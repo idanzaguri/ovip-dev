@@ -42,4 +42,5 @@ package ovip_tests_pkg;
 	`include "ovip_axi_mid_test_reset_inflight_test.sv"
 	`include "ovip_axi_mid_test_reset_async_valid_test.sv"
 	`include "ovip_axi_trans_log_test.sv"
+	`include "ovip_axi_monitor_checks_test.sv"
 endpackage : ovip_tests_pkg
