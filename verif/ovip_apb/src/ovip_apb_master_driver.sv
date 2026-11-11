@@ -80,8 +80,11 @@ task ovip_apb_master_driver::run_phase(uvm_phase phase);
 			`uvm_info({MESSAGE_TAG, "APB_DRV"}, "Reset killed an in-flight transfer -- completing it to release the sequencer", UVM_LOW)
 			seq_item_port.item_done();
 			item_in_progress = 0;
-			req = null;
 		end
+		// Whatever the driver still held is from before the reset: an item
+		// taken but not yet started, or the last one, done, in its gap. Keeping
+		// it would drive it again after the release.
+		req = null;
 		if(vif.master_cb.presetn == 1'b0)
 			@(vif.master_cb iff vif.master_cb.presetn);
 	end
@@ -130,6 +133,7 @@ task ovip_apb_master_driver::tx_driver();
 		if(req == null)
 		begin
 			seq_item_port.get_next_item(req);
+			item_in_progress = 1;   // the sequencer's item from here to item_done, so a reset releases it
 			@(vif.master_cb);
 		end
 		item_in_progress = 1;

@@ -9,6 +9,24 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Fixed -- VIP
+
+- A reset in the requester's idle gap after a transfer (an item with
+  `delay_until_next_trans` above 0) made the master driver drive the
+  finished transfer a second time after the release, and the run then ended
+  in `UVM_FATAL`, "Item_done() called with no outstanding requests". The
+  driver kept the finished item through the reset. It drops the item it
+  holds at every reset now. It also releases an item it took and has not
+  started yet (it waits for the clock edge) when the reset comes on that
+  edge: the item is completed to the sequencer and never driven, like a
+  transfer the reset cuts.
+
+### Added -- testbench
+
+- `ovip_apb_mid_test_reset_gap_test`: a reset in the gap after a transfer,
+  and a reset on the clock edge the driver waits for with a new item. The
+  sequences keep running; the bus must carry their transfers and no other.
+
 ## [0.3.0] -- 2026-10-26
 
 ### Added -- VIP
