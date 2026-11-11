@@ -16,6 +16,29 @@ class ovip_axi_stream_packet_log extends uvm_subscriber#(ovip_axi_stream_trans);
 endclass : ovip_axi_stream_packet_log
 
 
+// Catches the reports of one message ID and counts them, so a report that a
+// test expects stays out of the report summary. Add it with
+// uvm_report_cb::add(null, catcher) and take it out with uvm_report_cb::delete.
+class ovip_axi_stream_id_catcher extends uvm_report_catcher;
+	string id;
+	int    caught;
+
+	function new(string name = "ovip_axi_stream_id_catcher", string id = "");
+		super.new(name);
+		this.id = id;
+	endfunction
+
+	function action_e catch();
+		if(get_id() == id)
+		begin
+			caught++;
+			return CAUGHT;
+		end
+		return THROW;
+	endfunction
+endclass : ovip_axi_stream_id_catcher
+
+
 // Sends the items of `items`, in order.
 class ovip_axi_stream_items_seq extends ovip_axi_stream_base_master_sequence;
 	`uvm_object_utils(ovip_axi_stream_items_seq)

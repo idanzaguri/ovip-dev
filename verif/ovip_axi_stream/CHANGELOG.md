@@ -27,6 +27,14 @@ breaks are called out explicitly in their changelog entry.
   only after the first `get()` call on it. A slave sequence no longer gets
   the packets that completed before it started. Start the slave sequence
   before the traffic it has to see.
+- The master driver drives only the configured width of TDATA, TKEEP,
+  TSTRB, TID, TDEST and TUSER. It put the whole field of the item on the
+  MAX-width wire before, so bits above the width were not zero, and the
+  monitor, which looks at the configured width, published another value
+  than the item had. A field that is wider than its signal is now cut and
+  reported with an `AXIS_DRV/TR_CHK` warning (the so far unused
+  `OVIP_AXI_STREAM_CHECK_VALUE_VS_SIGNAL_WIDTH`). If you see the warning,
+  fix the item or the width in the agent config.
 
 ### Fixed -- VIP
 
@@ -72,6 +80,11 @@ breaks are called out explicitly in their changelog entry.
   randomize a reserved byte on purpose. The item still does not know the
   agent's configuration: the README ("Writing sequences") says what a bare
   `randomize()` leaves to the user, and what it gives on Verilator.
+- `ovip_axi_stream_simple_packet_seq` built 32-bit data for every bus
+  width, so on a bus of less than 4 bytes the scoreboard reported
+  `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
+  bytes. The comment of `tdata_width` said the width comes from the agent
+  config: it is the sequence's own field, and the user sets it.
 
 ### Added -- testbench
 
@@ -95,6 +108,11 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_response_req_test`: the queue behind `response_req_port`
   stays empty with no slave sequence, and a slave sequence gets the
   packets sent after it started.
+- `ovip_axi_stream_width_test`: a 2-byte bus with 4 bits of TID and of
+  TDEST and 2 TUSER bits per byte. The packets of
+  `ovip_axi_stream_simple_packet_seq` match, an item that is too wide in
+  six fields gives six `AXIS_DRV/TR_CHK` warnings and arrives cut, and no
+  wire carries a bit above its width.
 
 ## [0.2.0] -- 2026-10-26
 

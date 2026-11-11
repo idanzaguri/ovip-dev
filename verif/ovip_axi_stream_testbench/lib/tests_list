@@ -10,3 +10,4 @@ ovip_axi_stream_byte_qual_default_test
 ovip_axi_stream_no_tready_test
 ovip_axi_stream_compare_test
 ovip_axi_stream_response_req_test
+ovip_axi_stream_width_test
