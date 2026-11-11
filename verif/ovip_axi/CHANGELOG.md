@@ -97,6 +97,12 @@ breaks are called out explicitly in their changelog entry.
   one more beat with WLAST, passed. Now the AW reports "Missing xLAST" and
   the late beat reports "xLAST was asserted on transfer #N", for a write
   and for a read.
+- The monitor writes an item to `analysis_port_cont` after it sampled the
+  first phase of the transaction. `new_transaction()` wrote it right after
+  it made the item, with no field set: a write arrived as
+  `OVIP_AXI_READ_TRANS` with no address. The write is in the new
+  `send_new_transaction()`, which the channel threads call. A subclass
+  whose `new_transaction()` writes to the port itself is not changed by it.
 - Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,

@@ -31,7 +31,9 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	ovip_axi_user_t RUSER_MASK;
 
 
-	// `analysis_port_cont` - Broadcast the transaction when it starts.
+	// `analysis_port_cont` - Broadcast the transaction when it starts: its type
+	// and its first phase are in the item (the address, or the first W beat
+	// of a write whose data comes before its address).
 	uvm_analysis_port #(ovip_axi_trans) analysis_port_cont;
 	// `analysis_port` - Broadcast the transaction when it finishes.
 	uvm_analysis_port #(ovip_axi_trans) analysis_port;
@@ -67,6 +69,12 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	// wait for the address phase monitor thread to finish to avoid race conditions.
 	semaphore addr_data_wr_phases_sync_sm;
 
+	// The item that new_transaction() made and analysis_port_cont has not got
+	// yet: send_new_transaction() writes it there after its first phase is
+	// sampled. A subclass that makes its items in its own new_transaction()
+	// sets this to the new item, instead of writing it to the port there.
+	protected ovip_axi_trans new_tr_for_analysis_port_cont;
+
 	// Response request port - used for active slave ports.
 	uvm_blocking_get_imp#(ovip_axi_trans, ovip_axi_monitor#(IF_T)) response_req_port;
 	ovip_axi_trans pending_rsp_req[$];
@@ -97,6 +105,7 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	extern virtual function ovip_axi_trans new_transaction();
 	extern virtual function ovip_axi_trans new_wr_transaction();
 	extern virtual function ovip_axi_trans new_rd_transaction();
+	extern virtual function void send_new_transaction(ovip_axi_trans tr);
 	extern virtual function void close_and_send_transaction(ovip_axi_trans tr);
 
 
@@ -269,6 +278,7 @@ task ovip_axi_monitor::rst_monitor();
 	num_outstanding_rd = 0;
 	addr_data_wr_phases_sync_sm = new(0);
 	pending_rsp_req.delete();
+	new_tr_for_analysis_port_cont = null;
 endtask : rst_monitor
 
 
@@ -276,8 +286,23 @@ function ovip_axi_trans ovip_axi_monitor::new_transaction();
 	new_transaction = ovip_axi_trans::type_id::create($sformatf("axi_tr_%0d",++transaction_counter));
 	new_transaction.bus_width = cfg.bus_width;
 	//void'(begin_tr(tr));
-	analysis_port_cont.write(new_transaction);
+	// analysis_port_cont gets the item from send_new_transaction(), when its
+	// type and its first phase are in it
+	new_tr_for_analysis_port_cont = new_transaction;
 endfunction : new_transaction
+
+
+// Writes `tr` to analysis_port_cont when it is the item that new_transaction()
+// just made, and does nothing for any other item. The channel threads call it
+// after they sampled a phase, so the first phase of a new item is in it. A
+// subclass whose new_transaction() writes the item to analysis_port_cont
+// itself, and does not call the base function, keeps doing so: the write
+// here is then skipped.
+function void ovip_axi_monitor::send_new_transaction(ovip_axi_trans tr);
+	if(tr == null || tr != new_tr_for_analysis_port_cont) return;
+	new_tr_for_analysis_port_cont = null;
+	analysis_port_cont.write(tr);
+endfunction : send_new_transaction
 
 
 function ovip_axi_trans ovip_axi_monitor::new_wr_transaction();
@@ -849,6 +874,7 @@ task ovip_axi_monitor::waddr_phase_monitor();
 		//if(cfg.auto_byte_lanes_alignment)
 		// Calling calculate_transfer_starting_byte_lane even when auto_byte_lanes_alignment=0 since tr.check_strb needs it.
 		tr.calculate_transfer_starting_byte_lane();
+		send_new_transaction(tr);
 
 		// For data before address (DBA) scenarios, after receiving the address phase,
 		// we can then check all previously sampled data beats.
@@ -948,6 +974,7 @@ task ovip_axi_monitor::wdata_phase_monitor();
 		sample_write_data(tr);
 		tr.burst_index++;
 		check_data_phase(tr);
+		send_new_transaction(tr);
 
 		if(tr.got_last_beat && tr.valid_address_phase)
 		begin
@@ -1061,6 +1088,7 @@ task ovip_axi_monitor::raddr_phase_monitor();
 		// Also without auto_byte_lanes_alignment: the X/Z check and the
 		// stability check of RDATA need the lanes of every beat.
 		tr.calculate_transfer_starting_byte_lane();
+		send_new_transaction(tr);
 
 
 		outstanding_rd_trans[tr.id].push_back(tr);

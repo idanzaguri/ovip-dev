@@ -6,7 +6,40 @@
 // so every error is expected twice. The agents carry the tags M and S, and an
 // expected error names its monitor by the tag in front of the message ID.
 
+// What a monitor writes to analysis_port_cont when a transaction starts: the
+// item has its type and its first phase in it at that moment.
+class ovip_axi_cont_port_checker extends uvm_subscriber #(ovip_axi_trans);
+	int num_writes;
+	int num_reads;
+
+	`uvm_component_utils(ovip_axi_cont_port_checker)
+
+	function new(string name = "ovip_axi_cont_port_checker", uvm_component parent = null);
+		super.new(name, parent);
+	endfunction
+
+	function void write(ovip_axi_trans t);
+		if(t.tr_type == OVIP_AXI_WRITE_TRANS)
+		begin
+			num_writes++;
+			if(!t.valid_address_phase && t.burst_index == 0)
+				`uvm_error("MON_CHECKS", $sformatf("analysis_port_cont got a write with no address and no W beat: %s", t.convert2string()))
+		end
+		else
+		begin
+			num_reads++;
+			if(!t.valid_address_phase)
+				`uvm_error("MON_CHECKS", $sformatf("analysis_port_cont got a read with no address: %s", t.convert2string()))
+		end
+	endfunction : write
+endclass : ovip_axi_cont_port_checker
+
+
 class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
+
+	// one on the analysis_port_cont of each monitor
+	ovip_axi_cont_port_checker m_cont_checker;
+	ovip_axi_cont_port_checker s_cont_checker;
 
 	`uvm_component_utils(ovip_axi_monitor_checks_base_test)
 
@@ -29,7 +62,15 @@ class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
 		slave_cfg.arcache_en  = 1;
 		// the two monitors report in an order that the simulator picks
 		custom_report_server.in_order = 0;
+		m_cont_checker = ovip_axi_cont_port_checker::type_id::create("m_cont_checker", this);
+		s_cont_checker = ovip_axi_cont_port_checker::type_id::create("s_cont_checker", this);
 	endfunction : build_phase
+
+	function void connect_phase(uvm_phase phase);
+		super.connect_phase(phase);
+		master_agent.mon.analysis_port_cont.connect(m_cont_checker.analysis_export);
+		slave_agent.mon.analysis_port_cont.connect(s_cont_checker.analysis_export);
+	endfunction : connect_phase
 
 	// No super.reset_phase: it waits for the reset release, and the wires are
 	// driven to their idle values before it, at time 0.
@@ -505,6 +546,30 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("legal AxCACHE");
 	endtask : scen_axcache
 
+	// analysis_port_cont gets each transaction once, when it starts, with its
+	// type and its first phase (the checkers test every item of the test). A
+	// write with the address first, a write with the data first and a read:
+	// two writes and one read arrive on the port of each monitor.
+	task scen_cont_port();
+		int m_writes = m_cont_checker.num_writes, m_reads = m_cont_checker.num_reads;
+		int s_writes = s_cont_checker.num_writes, s_reads = s_cont_checker.num_reads;
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		w(1, 'h2, 'hFF, 1);
+		aw(1, 'h200);
+		b(1);
+		ar(2, 'h100);
+		r(2, 'h1, 1);
+		if(m_cont_checker.num_writes - m_writes != 2 || m_cont_checker.num_reads - m_reads != 1)
+			`uvm_error("MON_CHECKS", $sformatf("analysis_port_cont of the master monitor got %0d writes and %0d reads, expected 2 and 1",
+				m_cont_checker.num_writes - m_writes, m_cont_checker.num_reads - m_reads))
+		if(s_cont_checker.num_writes - s_writes != 2 || s_cont_checker.num_reads - s_reads != 1)
+			`uvm_error("MON_CHECKS", $sformatf("analysis_port_cont of the slave monitor got %0d writes and %0d reads, expected 2 and 1",
+				s_cont_checker.num_writes - s_writes, s_cont_checker.num_reads - s_reads))
+		scenario_end("analysis_port_cont");
+	endtask : scen_cont_port
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -532,6 +597,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scen_early_response();
 		scen_reset_exit();
 		scen_axcache();
+		scen_cont_port();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
