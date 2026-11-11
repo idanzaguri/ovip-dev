@@ -96,6 +96,15 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 		soft delay_between_beats.size() == data_beats.size();
 	}
 
+	// No TSTRB bit is set where the TKEEP bit of the same beat is clear: TKEEP
+	// LOW with TSTRB HIGH is the reserved combination (spec section 2.5.3,
+	// Table 2-3).
+	constraint c_no_reserved_byte_qualifier {
+		foreach(strb_beats[i])
+			if(i < keep_beats.size())
+				(strb_beats[i] & ~keep_beats[i]) == 0;
+	}
+
 	// Non-negative timing knobs (the driver counts them down with `repeat`).
 	constraint c_delays_non_negative {
 		min_delay_between_beats <= max_delay_between_beats;

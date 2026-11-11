@@ -32,8 +32,12 @@
 
 // Soft-default delay caps used by ovip_axi_stream_trans constraints. These set
 // the upper bound of the default-randomized range for each kind of delay so a
-// bare `tr.randomize()` doesn't generate huge timing gaps out of the box.
+// randomized item doesn't generate huge timing gaps out of the box.
 // Override per call via `with { ... }`, or globally with +define+<name>=<n>.
+// A bare `tr.randomize()` is not enough for an item that goes on a bus: the
+// item does not know the agent's configuration, so id, dest and the data,
+// qualifier and user bits are random over the MAX widths above. Keep them
+// inside the configured widths (README, "Writing sequences").
 `ifndef OVIP_AXI_STREAM_DELAY_BETWEEN_BEATS_MAX
 	`define OVIP_AXI_STREAM_DELAY_BETWEEN_BEATS_MAX 30
 `endif

@@ -64,6 +64,14 @@ breaks are called out explicitly in their changelog entry.
   reset emptied the queue, so it grew with every received packet (50
   packets left 50 copies). Nothing is queued until a reader has called
   `get()`.
+- A randomized `ovip_axi_stream_trans` had unrelated random `keep_beats`
+  and `strb_beats`, so about a quarter of its bytes had the reserved
+  TKEEP=0 TSTRB=1 combination. The new constraint
+  `c_no_reserved_byte_qualifier` allows no TSTRB bit where the TKEEP bit of
+  the same beat is clear. Turn it off with `constraint_mode(0)` to
+  randomize a reserved byte on purpose. The item still does not know the
+  agent's configuration: the README ("Writing sequences") says what a bare
+  `randomize()` leaves to the user, and what it gives on Verilator.
 
 ### Added -- testbench
 
