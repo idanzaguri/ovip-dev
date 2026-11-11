@@ -9,6 +9,8 @@
 //   - XZ on TVALID/TREADY at every clock; XZ on payload while TVALID HIGH
 //   - TVALID and payload must stay stable from the cycle TVALID is asserted
 //     until the handshake fires (TVALID && TREADY)
+//     Both checks look at TDATA and TUSER on the lanes of data bytes only,
+//     or on every lane with cfg.check_undefined_data_lanes.
 //   - TVALID must be LOW while ARESETn is asserted; first TVALID after reset
 //     deassertion can be no earlier than the second rising ACLK edge
 //   - TKEEP = 0 with TSTRB = 1 is the reserved byte-qualifier combination
@@ -84,6 +86,9 @@ class ovip_axi_stream_monitor extends uvm_monitor;
 	extern virtual task xz_handshake_check();
 	extern virtual task xz_payload_check();
 	extern virtual function void check_payload_xz();
+
+	// The TDATA and TUSER bits that the XZ check and the stability check cover.
+	extern virtual function void get_checked_lanes(output ovip_axi_stream_data_t data_mask, output ovip_axi_stream_user_t user_mask);
 
 	// Stability of TVALID + payload between assertion and handshake.
 	extern virtual task stability_check();
@@ -229,9 +234,13 @@ endtask : xz_payload_check
 // but a DUT port wired to the low bits leaves them undriven, and Z there is
 // not a fault. A mask, not a bit-slice: variable slice ranges (e.g.
 // `[cfg.width*8-1:0]`) are not portable through Questa's vopt pass.
+// TDATA and TUSER are checked on the lanes that get_checked_lanes() gives.
 function void ovip_axi_stream_monitor::check_payload_xz();
+	ovip_axi_stream_data_t data_mask;
+	ovip_axi_stream_user_t user_mask;
+	get_checked_lanes(data_mask, user_mask);
 	if(cfg.tdata_width > 0)
-		if(^(vif.monitor_cb.tdata & DATA_MASK) === 1'bx)
+		if(^(vif.monitor_cb.tdata & data_mask) === 1'bx)
 			`uvm_error({MESSAGE_TAG, "AXIS_MON/XZ_CHECK"}, "TDATA contains X's or Z's while TVALID is HIGH.")
 	if(cfg.tstrb_en && cfg.tdata_width > 0)
 		if(^(vif.monitor_cb.tstrb & STRB_MASK) === 1'bx)
@@ -247,16 +256,44 @@ function void ovip_axi_stream_monitor::check_payload_xz();
 		if(^(vif.monitor_cb.tdest & DEST_MASK) === 1'bx)
 			`uvm_error({MESSAGE_TAG, "AXIS_MON/XZ_CHECK"}, "TDEST contains X's or Z's while TVALID is HIGH.")
 	if(cfg.tuser_en && cfg.tuser_bits_per_byte > 0 && cfg.tdata_width > 0)
-		if(^(vif.monitor_cb.tuser & USER_MASK) === 1'bx)
+		if(^(vif.monitor_cb.tuser & user_mask) === 1'bx)
 			`uvm_error({MESSAGE_TAG, "AXIS_MON/XZ_CHECK"}, "TUSER contains X's or Z's while TVALID is HIGH.")
 	if(cfg.twakeup_en) `OVIP_AXI_STREAM_MON_XZ_CHECK(twakeup, twakeup)
 endfunction : check_payload_xz
 
 
+// The TDATA and TUSER bits that the XZ check and the stability check cover
+// in the current cycle. With cfg.check_undefined_data_lanes: every live bit.
+// Without it: the lanes of data bytes only, TKEEP HIGH and TSTRB HIGH, where
+// an absent TKEEP counts as HIGH and an absent TSTRB as TKEEP (spec section
+// 3.1.2). The TDATA of a position byte or a null byte is not valid (spec
+// section 2.5.2), so a transmitter may leave it X or change it while the
+// beat waits.
+function void ovip_axi_stream_monitor::get_checked_lanes(output ovip_axi_stream_data_t data_mask, output ovip_axi_stream_user_t user_mask);
+	bit is_kept;
+	bit is_data;
+	data_mask = DATA_MASK;
+	user_mask = USER_MASK;
+	// with neither qualifier every byte is a data byte
+	if(cfg.check_undefined_data_lanes || (!cfg.tkeep_en && !cfg.tstrb_en)) return;
+	for(int b = 0; b < cfg.tdata_width; b++)
+	begin
+		is_kept = cfg.tkeep_en ? (vif.monitor_cb.tkeep[b] === 1'b1) : 1'b1;
+		is_data = cfg.tstrb_en ? (vif.monitor_cb.tstrb[b] === 1'b1) : is_kept;
+		if(is_kept && is_data) continue;
+		data_mask[b*8 +: 8] = '0;
+		for(int k = 0; k < cfg.tuser_bits_per_byte; k++)
+			user_mask[b*cfg.tuser_bits_per_byte + k] = 1'b0;
+	end
+endfunction : get_checked_lanes
+
+
 // Spec section 2.2: once TVALID is asserted, it must stay HIGH and the
 // payload must not change until the handshake (TREADY == 1) occurs. Without
 // TREADY on the interface every beat is a transfer in its first cycle, so
-// there is nothing to check.
+// there is nothing to check. TDATA and TUSER are compared on the lanes that
+// get_checked_lanes() gives in the first cycle of the beat. The snapshots
+// are 4-state, so a bit that is X in both cycles is not a change.
 task ovip_axi_stream_monitor::stability_check();
 	logic [`OVIP_AXI_STREAM_MAX_DATA_WIDTH-1:0] snap_tdata;
 	logic [`OVIP_AXI_STREAM_MAX_STRB_WIDTH-1:0] snap_tstrb;
@@ -265,18 +302,22 @@ task ovip_axi_stream_monitor::stability_check();
 	logic [`OVIP_AXI_STREAM_MAX_DEST_WIDTH-1:0] snap_tdest;
 	logic [`OVIP_AXI_STREAM_MAX_USER_WIDTH-1:0] snap_tuser;
 	logic snap_tlast;
+	// the TDATA and TUSER bits to compare, from the first cycle of the beat
+	ovip_axi_stream_data_t data_mask;
+	ovip_axi_stream_user_t user_mask;
 
 	if(!cfg.tready_en) return;
 	forever
 	begin
 		@(vif.monitor_cb iff vif.monitor_cb.tvalid == 1'b1 && vif.monitor_cb.tready == 1'b0);
-		snap_tdata = vif.monitor_cb.tdata & DATA_MASK;
+		get_checked_lanes(data_mask, user_mask);
+		snap_tdata = vif.monitor_cb.tdata & data_mask;
 		snap_tstrb = vif.monitor_cb.tstrb & STRB_MASK;
 		snap_tkeep = vif.monitor_cb.tkeep & KEEP_MASK;
 		snap_tlast = vif.monitor_cb.tlast;
 		snap_tid   = vif.monitor_cb.tid   & ID_MASK;
 		snap_tdest = vif.monitor_cb.tdest & DEST_MASK;
-		snap_tuser = vif.monitor_cb.tuser & USER_MASK;
+		snap_tuser = vif.monitor_cb.tuser & user_mask;
 
 		// Walk forward until the handshake fires. Each intermediate cycle must
 		// re-show the same TVALID and payload values.
@@ -289,7 +330,7 @@ task ovip_axi_stream_monitor::stability_check();
 			if(vif.monitor_cb.aresetn !== 1'b1) break;
 			if(vif.monitor_cb.tvalid !== 1'b1)
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TVALID deasserted before TREADY -- once HIGH, TVALID must stay HIGH until handshake (spec section 2.2).")
-			if(cfg.tdata_width > 0 && snap_tdata !== (vif.monitor_cb.tdata & DATA_MASK))
+			if(cfg.tdata_width > 0 && snap_tdata !== (vif.monitor_cb.tdata & data_mask))
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TDATA changed between TVALID assertion and handshake.")
 			if(cfg.tstrb_en && snap_tstrb !== (vif.monitor_cb.tstrb & STRB_MASK))
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TSTRB changed between TVALID assertion and handshake.")
@@ -301,7 +342,7 @@ task ovip_axi_stream_monitor::stability_check();
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TID changed between TVALID assertion and handshake.")
 			if(cfg.tdest_en && snap_tdest !== (vif.monitor_cb.tdest & DEST_MASK))
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TDEST changed between TVALID assertion and handshake.")
-			if(cfg.tuser_en && snap_tuser !== (vif.monitor_cb.tuser & USER_MASK))
+			if(cfg.tuser_en && snap_tuser !== (vif.monitor_cb.tuser & user_mask))
 				`uvm_error({MESSAGE_TAG, "AXIS_MON/STABILITY"}, "TUSER changed between TVALID assertion and handshake.")
 		end
 	end

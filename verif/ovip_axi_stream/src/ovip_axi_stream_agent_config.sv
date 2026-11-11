@@ -44,6 +44,14 @@ class ovip_axi_stream_agent_config extends uvm_object;
 	// enforces these when this is set.
 	bit continuous_packets = 0;
 
+	// The monitor's X/Z check and stability check look at TDATA and TUSER on
+	// the lanes of data bytes only: TKEEP HIGH and TSTRB HIGH, where an absent
+	// TKEEP counts as HIGH and an absent TSTRB as TKEEP. The TDATA of a
+	// position byte or a null byte is not valid (spec section 2.5.2), so a
+	// transmitter may leave it X, or change it while the beat waits. Set this
+	// to 1 to check every lane inside the configured widths.
+	bit check_undefined_data_lanes = 0;
+
 	// Initiate every idle cycle with X-free defaults (helps adjacent assertions
 	// and waveform readability). On by default.
 	bit drive_reset_values_when_idle = 1;

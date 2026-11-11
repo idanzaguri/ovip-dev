@@ -9,7 +9,23 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added -- VIP
+
+- `check_undefined_data_lanes` in `ovip_axi_stream_agent_config`, default
+  0. With 1 the monitor's X/Z check and stability check cover TDATA and
+  TUSER on every lane inside the configured widths, also the lanes of
+  position bytes and null bytes.
+
 ### Changed -- VIP
+
+- By default the monitor's X/Z check and stability check cover TDATA and
+  TUSER only on the lanes of data bytes (TKEEP HIGH and TSTRB HIGH, where
+  an absent TKEEP counts as HIGH and an absent TSTRB as TKEEP). They
+  covered every lane, so a transmitter that left the lane of a null byte
+  or a position byte X, or changed it while the beat waited, got
+  `AXIS_MON/XZ_CHECK` or `AXIS_MON/STABILITY`, although that data is not
+  valid (spec section 2.5.2). Set `check_undefined_data_lanes = 1` to keep
+  the checks on every lane.
 
 - The monitor reports `AXIS_MON/PKT_SCOPE` only when `continuous_packets`
   is 1 (spec section 3.3): for a transfer whose TID or TDEST differs from
@@ -113,6 +129,11 @@ breaks are called out explicitly in their changelog entry.
   `ovip_axi_stream_simple_packet_seq` match, an item that is too wide in
   six fields gives six `AXIS_DRV/TR_CHK` warnings and arrives cut, and no
   wire carries a bit above its width.
+- `ovip_axi_stream_undefined_lanes_test` and
+  `ovip_axi_stream_undefined_lanes_checked_test`: X and one-cycle changes
+  on the TDATA and TUSER lanes of null bytes, position bytes and data
+  bytes, with `check_undefined_data_lanes` 0 and 1. X held on a data byte
+  through a wait gives no `AXIS_MON/STABILITY`.
 
 ## [0.2.0] -- 2026-10-26
 
