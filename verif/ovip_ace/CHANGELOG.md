@@ -139,6 +139,12 @@ breaks are called out explicitly in their changelog entry.
   `is_shared` and `pass_dirty` on a read. A snoop compares `snoop_addr`,
   `acsnoop_code`, `acprot`, `snoop_resp` and `snoop_data_beats`, and none of
   the AXI fields. A scoreboard that passed may report `AXI_SB/MISMATCH` now.
+- `vlog -sv -f ovip_ace.f` without `-mfcu` failed with 76 errors:
+  `ovip_ace_pkg.sv` uses the macros of `ovip_axi_macros.sv` and did not
+  include the file, so it compiled only when an earlier file of the same
+  compilation unit had defined them. It includes the file now, as
+  `ovip_axi_pkg.sv` does, and the filelist compiles with and without
+  `-mfcu`.
 
 ## [0.1.2] -- 2026-10-26
 
