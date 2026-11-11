@@ -32,6 +32,9 @@ class ovip_ace_slave_driver extends ovip_axi_slave_driver #(virtual ovip_ace_age
 
 	extern virtual function void build_phase(uvm_phase phase);
 
+	// A reset drops the snoops that wait in snoop_request_mb.
+	extern virtual function void reset_internal_state();
+
 	// Reset value driving
 	extern virtual function void drive_reset_values();
 	extern virtual function void drive_r_channel_reset_values();
@@ -46,7 +49,9 @@ class ovip_ace_slave_driver extends ovip_axi_slave_driver #(virtual ovip_ace_age
 
 	// Push a snoop into the request mailbox. The driver pulls from there
 	// and drives AC; once the master completes CR (and optionally CD), the
-	// trans handle is updated with the captured response.
+	// trans handle is updated with the captured response. ACE profile only:
+	// an ACE-Lite agent has no snoop channels, reports an error and drops
+	// the snoop. A reset drops the snoops that were pushed before it.
 	extern virtual function void push_snoop(ovip_ace_trans snoop_tr);
 
 endclass : ovip_ace_slave_driver
@@ -58,6 +63,13 @@ function void ovip_ace_slave_driver::build_phase(uvm_phase phase);
 	if(!$cast(ace_cfg, cfg))
 		`uvm_fatal("ACE_DRV", "Slave driver cfg must be an ovip_ace_agent_config")
 endfunction : build_phase
+
+
+function void ovip_ace_slave_driver::reset_internal_state();
+	ovip_ace_trans dropped;
+	super.reset_internal_state();
+	while(snoop_request_mb.try_get(dropped));
+endfunction : reset_internal_state
 
 
 function void ovip_ace_slave_driver::drive_reset_values();
@@ -117,6 +129,13 @@ endtask : extra_forks
 
 
 function void ovip_ace_slave_driver::push_snoop(ovip_ace_trans snoop_tr);
+	// ACE-Lite has no snoop channels: snoop_request_driver does not run, and
+	// nothing would ever take the snoop from the mailbox.
+	if(ace_cfg.profile != OVIP_ACE_PROFILE_ACE)
+	begin
+		`uvm_error("ACE_SLAVE_DRV/SNOOP", "push_snoop() called on an ACE-Lite agent, which has no snoop channels; the snoop is dropped")
+		return;
+	end
 	// try_put (non-blocking, function) rather than put (blocking task): the
 	// mailbox is unbounded, so this always succeeds, and it keeps push_snoop a
 	// function callable from any context.

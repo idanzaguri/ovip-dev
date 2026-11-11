@@ -152,6 +152,13 @@ breaks are called out explicitly in their changelog entry.
   beats now, its `log_line()` keeps the columns of the table (`SN` in the
   `dir` column), and a reserved code prints as `Snoop:Reserved(0100)`. The
   `ACE_MON/SNOOP` lines of the monitor have the new format.
+- A snoop that waited in the mailbox of `ovip_ace_slave_driver` survived a
+  reset and was driven after it. The driver empties the mailbox on reset
+  now (and when its `run_phase` starts), as the base driver does with its
+  ready patterns.
+- `push_snoop()` on an ACE-Lite agent queued the snoop forever with no
+  message: the profile has no snoop channels and no thread takes it. It
+  reports `ACE_SLAVE_DRV/SNOOP` as a `uvm_error` now and drops the snoop.
 
 ## [0.1.2] -- 2026-10-26
 
