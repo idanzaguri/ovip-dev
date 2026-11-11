@@ -12,7 +12,9 @@
 //   - R capture picks up RRESP[3:2] (IsShared, PassDirty) (sample_read_data).
 //   - A snoop-channel monitor reconstructs AC -> CR (-> CD) snoop transactions
 //     and broadcasts them on snoop_analysis_port (ACE profile only).
-//   - A RACK/WACK sequencing monitor enforces the D6.2 acknowledge rules.
+//   - A RACK/WACK monitor counts the acknowledges against the completed
+//     transactions (D3.3, D3.5): an acknowledge with none owed is an error,
+//     and one that is still owed when the test ends is reported.
 //   - Inline protocol checks cover the legal AxSNOOP/AxDOMAIN envelope (D3.1),
 //     the cache-line-size addressing rules (D3.1.6), the ACE-Lite permitted
 //     subset (D11), and the snoop-response consistency rules (D3.7 / D5.1).
@@ -36,6 +38,11 @@ class ovip_ace_monitor extends ovip_axi_monitor #(virtual ovip_ace_agent_if);
 	ovip_ace_acaddr_t ACADDR_MASK;
 	ovip_ace_cddata_t CDDATA_MASK;
 
+	// Completed read / write transactions that the master has not acknowledged
+	// with RACK / WACK yet (see rack_wack_sequencing_monitor).
+	protected int unsigned owed_rack;
+	protected int unsigned owed_wack;
+
 	`uvm_component_utils(ovip_ace_monitor)
 
 	function new(string name = "ovip_ace_monitor", uvm_component parent);
@@ -44,6 +51,8 @@ class ovip_ace_monitor extends ovip_axi_monitor #(virtual ovip_ace_agent_if);
 
 	extern virtual function void build_phase(uvm_phase phase);
 	extern virtual task run_phase(uvm_phase phase);
+	extern virtual function void report_phase(uvm_phase phase);
+	extern virtual task rst_monitor();
 
 	// Produce ovip_ace_trans instead of ovip_axi_trans for every reconstructed
 	// transaction, so the ACE fields ride along and subscribers can $cast.
@@ -94,6 +103,23 @@ task ovip_ace_monitor::run_phase(uvm_phase phase);
 	CDDATA_MASK = (ovip_ace_cddata_t'(1) << ace_cfg.cddata_width) - 1;
 	super.run_phase(phase);
 endtask : run_phase
+
+
+task ovip_ace_monitor::rst_monitor();
+	super.rst_monitor();
+	// A reset drops the transactions whose acknowledge was owed.
+	owed_rack = 0;
+	owed_wack = 0;
+endtask : rst_monitor
+
+
+function void ovip_ace_monitor::report_phase(uvm_phase phase);
+	super.report_phase(phase);
+	if(owed_rack != 0)
+		`uvm_error({MESSAGE_TAG, "ACE_MON/RACK"}, $sformatf("%0d completed read transaction(s) got no RACK before the test ended (D3.3)", owed_rack))
+	if(owed_wack != 0)
+		`uvm_error({MESSAGE_TAG, "ACE_MON/WACK"}, $sformatf("%0d completed write transaction(s) got no WACK before the test ended (D3.5)", owed_wack))
+endfunction : report_phase
 
 
 function ovip_axi_trans ovip_ace_monitor::new_transaction();
@@ -226,43 +252,35 @@ endtask : snoop_channel_monitor
 
 
 task ovip_ace_monitor::rack_wack_sequencing_monitor();
-	// D6.2: the master issues exactly one RACK per completed read (after the
-	// RLAST beat is accepted) and one WACK per completed write (after BRESP is
-	// accepted). RACK/WACK are single-cycle. We track how many acknowledges are
-	// owed and flag a pulse that arrives with none pending, or that stays high
-	// for more than one cycle.
-	int unsigned owed_rack = 0;
-	int unsigned owed_wack = 0;
-	fork
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.rvalid && vif.monitor_cb.rready && vif.monitor_cb.rlast);
-			owed_rack++;
-		end
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.bvalid && vif.monitor_cb.bready);
-			owed_wack++;
-		end
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.rack);
+	// D3.3 / D3.5 / D6.2.1: the master sends one RACK for each completed read
+	// (after the RLAST beat is accepted) and one WACK for each completed write
+	// (after BRESP is accepted). Each cycle with RACK or WACK HIGH is one
+	// acknowledge, so the signal may stay HIGH while acknowledges are owed.
+	// An acknowledge with none owed is an error. The earliest cycle for an
+	// acknowledge is the one after its handshake, so every edge takes the
+	// acknowledge first and counts a new handshake after it. What is still
+	// owed when the test ends is reported in report_phase.
+	owed_rack = 0;
+	owed_wack = 0;
+	forever begin
+		@(vif.monitor_cb iff vif.monitor_cb.aresetn);
+		if(vif.monitor_cb.rack)
+		begin
 			if(owed_rack == 0)
 				`uvm_error({MESSAGE_TAG, "ACE_MON/RACK"}, "RACK asserted with no completed read transaction awaiting acknowledge (D6.2)")
 			else
 				owed_rack--;
-			@(vif.monitor_cb);
-			if(vif.monitor_cb.rack)
-				`uvm_error({MESSAGE_TAG, "ACE_MON/RACK"}, "RACK must be asserted for exactly one cycle (D3.3)")
 		end
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.wack);
+		if(vif.monitor_cb.wack)
+		begin
 			if(owed_wack == 0)
 				`uvm_error({MESSAGE_TAG, "ACE_MON/WACK"}, "WACK asserted with no completed write transaction awaiting acknowledge (D6.2)")
 			else
 				owed_wack--;
-			@(vif.monitor_cb);
-			if(vif.monitor_cb.wack)
-				`uvm_error({MESSAGE_TAG, "ACE_MON/WACK"}, "WACK must be asserted for exactly one cycle (D3.5)")
 		end
-	join
+		if(vif.monitor_cb.rvalid && vif.monitor_cb.rready && vif.monitor_cb.rlast) owed_rack++;
+		if(vif.monitor_cb.bvalid && vif.monitor_cb.bready) owed_wack++;
+	end
 endtask : rack_wack_sequencing_monitor
 
 

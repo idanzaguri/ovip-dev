@@ -9,6 +9,15 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- `ovip_ace_monitor` reports in `report_phase` every completed read that got
+  no RACK and every completed write that got no WACK ("N completed read
+  transaction(s) got no RACK before the test ended"). A master that never
+  acknowledged passed in silence before. The acknowledge comes in the cycle
+  after the last R beat or the B response, so a test has to run at least one
+  more clock cycle after its last response. A reset drops what was owed.
+
 ### Fixed
 
 - The monitor never reported a snoop. `ovip_ace_monitor::extra_forks()`
@@ -75,6 +84,21 @@ breaks are called out explicitly in their changelog entry.
   same on CD. The checks compare the bits inside `cfg.acaddr_width` and
   `cfg.cddata_width` now, and the AC, CR and CD checks keep 4-state copies:
   a bit that holds X or Z in both cycles is not reported as a change.
+- The monitor reported RACK or WACK HIGH in two consecutive cycles as "must
+  be asserted for exactly one cycle" and did not count the second cycle. A
+  master that acknowledges in the cycle after each handshake does that
+  whenever two transactions complete in consecutive cycles. Each HIGH cycle
+  is one acknowledge now, and only an acknowledge with none owed is an
+  error. The monitor takes the acknowledge of an edge before it counts a
+  handshake of the same edge, so an acknowledge in the cycle of its own
+  handshake is reported. Four threads raced on that edge before, and the
+  result depended on their order.
+- The master driver sent at most one RACK or WACK every two cycles, the
+  first one two cycles after the handshake, so with responses in
+  consecutive cycles the acknowledges fell behind without limit. It sends
+  one acknowledge per completed transaction in the cycle after its last
+  handshake now: back-to-back completions give RACK or WACK HIGH in
+  consecutive cycles.
 
 ## [0.1.2] -- 2026-10-26
 

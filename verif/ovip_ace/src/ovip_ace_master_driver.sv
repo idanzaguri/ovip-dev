@@ -11,7 +11,8 @@
 //     Response policy comes from the build_snoop_response() virtual hook;
 //     default is "cache miss" (CRRESP=0, no data). Tests override the hook
 //     in a derived class.
-//   - RACK / WACK single-cycle pulses via extra_forks() + rack_wack_driver.
+//   - RACK / WACK, one cycle per completed transaction, via extra_forks() +
+//     rack_wack_driver.
 
 class ovip_ace_master_driver extends ovip_axi_master_driver #(virtual ovip_ace_agent_if);
 
@@ -210,39 +211,19 @@ endfunction : build_snoop_response
 
 
 task ovip_ace_master_driver::rack_wack_driver();
-	int unsigned pending_rack = 0;
-	int unsigned pending_wack = 0;
-	fork
-		// Count completed read transactions -- pending RACK pulses owed.
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.rvalid && vif.monitor_cb.rready && vif.monitor_cb.rlast);
-			pending_rack++;
-		end
-		// Count completed write transactions -- pending WACK pulses owed.
-		forever begin
-			@(vif.monitor_cb iff vif.monitor_cb.bvalid && vif.monitor_cb.bready);
-			pending_wack++;
-		end
-		// Emit RACK pulses, one per completed read, the cycle after the
-		// handshake. D3.3 requires single-cycle assertion and no delay.
-		forever begin
-			wait(pending_rack > 0);
-			@(vif.master_cb);
-			vif.master_cb.rack <= 1'b1;
-			@(vif.master_cb);
-			vif.master_cb.rack <= 1'b0;
-			pending_rack--;
-		end
-		// Same shape for WACK (D3.5).
-		forever begin
-			wait(pending_wack > 0);
-			@(vif.master_cb);
-			vif.master_cb.wack <= 1'b1;
-			@(vif.master_cb);
-			vif.master_cb.wack <= 1'b0;
-			pending_wack--;
-		end
-	join
+	// One acknowledge per completed transaction, with no backlog (D3.3, D3.5,
+	// D6.2.1): RACK is HIGH in the cycle after each RLAST handshake and WACK
+	// in the cycle after each B handshake. Transactions that complete in
+	// consecutive cycles keep the signal HIGH for as many cycles.
+	bit rd_done;
+	bit wr_done;
+	forever begin
+		@(vif.monitor_cb);
+		rd_done = vif.monitor_cb.rvalid && vif.monitor_cb.rready && vif.monitor_cb.rlast;
+		wr_done = vif.monitor_cb.bvalid && vif.monitor_cb.bready;
+		vif.master_cb.rack <= rd_done;
+		vif.master_cb.wack <= wr_done;
+	end
 endtask : rack_wack_driver
 
 `endif
