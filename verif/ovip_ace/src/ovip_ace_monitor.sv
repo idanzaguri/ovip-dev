@@ -18,8 +18,10 @@
 //     subset (D11), and the snoop-response consistency rules (D3.7 / D5.1).
 //
 // Scope note (v0.1): the snoop-channel monitor assumes a single outstanding
-// snoop at a time (AC -> CR -> CD in order), matching the ovip_ace slave
-// driver's one-at-a-time snoop_request_driver.
+// snoop at a time (the AC handshake, then its CR handshake and its CD beats in
+// any order), matching the ovip_ace slave driver's one-at-a-time
+// snoop_request_driver. An AC handshake before the previous snoop is complete
+// is not seen.
 
 class ovip_ace_monitor extends ovip_axi_monitor #(virtual ovip_ace_agent_if);
 
@@ -173,6 +175,8 @@ task ovip_ace_monitor::snoop_channel_monitor();
 	forever
 	begin
 		ovip_ace_trans snoop_tr;
+		bit got_cr;
+		bit got_cdlast;
 
 		// AC handshake -- a new snoop request from the interconnect.
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.acvalid && vif.monitor_cb.acready);
@@ -183,24 +187,34 @@ task ovip_ace_monitor::snoop_channel_monitor();
 		snoop_tr.acsnoop_code = vif.monitor_cb.acsnoop;
 		snoop_tr.acprot       = vif.monitor_cb.acprot;
 
-		// CR handshake -- the master's snoop response.
-		@(vif.monitor_cb iff vif.monitor_cb.crvalid && vif.monitor_cb.crready);
-		snoop_tr.snoop_resp = '{
-		    was_unique:    vif.monitor_cb.crresp[4],
-		    is_shared:     vif.monitor_cb.crresp[3],
-		    pass_dirty:    vif.monitor_cb.crresp[2],
-		    error:         vif.monitor_cb.crresp[1],
-		    data_transfer: vif.monitor_cb.crresp[0]
-		};
-
-		// CD -- optional snoop data, only when CRRESP.DataTransfer is set.
-		if(snoop_tr.snoop_resp.data_transfer)
+		// The CR handshake and the CD beats of this snoop. The master may
+		// send CD before, with or after CR (D3.9), so every edge takes both.
+		// The snoop ends with the CR handshake, or with the CDLAST beat when
+		// CRRESP.DataTransfer is set.
+		got_cr     = 0;
+		got_cdlast = 0;
+		while(!got_cr || (snoop_tr.snoop_resp.data_transfer && !got_cdlast))
 		begin
-			forever
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn);
+
+			// CR handshake -- the master's snoop response.
+			if(!got_cr && vif.monitor_cb.crvalid && vif.monitor_cb.crready)
 			begin
-				@(vif.monitor_cb iff vif.monitor_cb.cdvalid && vif.monitor_cb.cdready);
+				snoop_tr.snoop_resp = '{
+				    was_unique:    vif.monitor_cb.crresp[4],
+				    is_shared:     vif.monitor_cb.crresp[3],
+				    pass_dirty:    vif.monitor_cb.crresp[2],
+				    error:         vif.monitor_cb.crresp[1],
+				    data_transfer: vif.monitor_cb.crresp[0]
+				};
+				got_cr = 1;
+			end
+
+			// CD handshake -- one beat of snoop data.
+			if(!got_cdlast && vif.monitor_cb.cdvalid && vif.monitor_cb.cdready)
+			begin
 				snoop_tr.snoop_data_beats.push_back(vif.monitor_cb.cddata & CDDATA_MASK);
-				if(vif.monitor_cb.cdlast) break;
+				got_cdlast = vif.monitor_cb.cdlast;
 			end
 		end
 

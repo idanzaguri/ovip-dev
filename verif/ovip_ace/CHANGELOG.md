@@ -40,6 +40,14 @@ breaks are called out explicitly in their changelog entry.
   assert it. `ovip_ace_trans::c_awunique_default` follows the same table:
   1 for WriteEvict, 0 for WriteClean, and 0 for the other writes unless the
   caller constrains `awunique` to 1.
+- `ovip_ace_monitor::snoop_channel_monitor` waited for the CR handshake and
+  looked for CD beats only after it. A master may send CD before, with or
+  after CR (D3.9). With CRVALID and CDVALID in one cycle the monitor lost
+  the first beat and reported "7 CD beats; expected 8". With all the CD
+  beats before CR it gave a snoop the data of the next one and never
+  reported that next snoop. It takes the CR handshake and the CD beats of a
+  snoop in any order now. It still follows one snoop at a time: an AC
+  handshake before the previous snoop is complete is not seen.
 
 ## [0.1.2] -- 2026-10-26
 
