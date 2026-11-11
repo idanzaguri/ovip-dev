@@ -127,6 +127,9 @@ breaks are called out explicitly in their changelog entry.
   that edge. 0.3.0 fixed the later edges of a transfer only. The monitor
   now tests PRESETn where it detects a SETUP cycle, from IDLE and on the
   cycle after a completion, and the slave driver does the same.
+- `ovip_apb_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
+  gave a config with every field at its default. They carry every field
+  now.
 - README and the comment in `ovip_apb_defines.sv`: a bare `tr.randomize()`
   of an `ovip_apb_trans` is not inside the agent's widths. The item does
   not know the cfg, so with `addr_width = 16` every randomized item got
@@ -180,6 +183,8 @@ breaks are called out explicitly in their changelog entry.
   SETUP cycle, from IDLE and back to back, each on an even and on an odd
   clock cycle. Neither monitor may publish that SETUP on
   `analysis_port_cont`, and the traffic after the release is checked.
+- `ovip_apb_agent_config_test`: a config with each of its 18 fields away
+  from its default is cloned, and the clone compared field by field.
 
 ## [0.3.0] -- 2026-10-26
 

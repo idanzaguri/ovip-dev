@@ -1,3 +1,4 @@
+ovip_apb_agent_config_test
 ovip_apb_error_response_test
 ovip_apb_fsm_violation_test
 ovip_apb_idle_payload_test

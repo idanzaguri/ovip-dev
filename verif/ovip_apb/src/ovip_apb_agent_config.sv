@@ -65,6 +65,32 @@ class ovip_apb_agent_config extends uvm_object;
 	endfunction : new
 
 
+	// copy() and clone() carry every field. A new field goes in here too.
+	virtual function void do_copy(uvm_object rhs);
+		ovip_apb_agent_config c;
+		if(!$cast(c, rhs)) `uvm_fatal("CAST_FAILED", "ovip_apb_agent_config::do_copy: rhs is not an ovip_apb_agent_config")
+		super.do_copy(rhs);
+		is_active                    = c.is_active;
+		agent_type                   = c.agent_type;
+		protocol_type                = c.protocol_type;
+		agent_tag                    = c.agent_tag;
+		addr_width                   = c.addr_width;
+		data_width                   = c.data_width;
+		pstrb_en                     = c.pstrb_en;
+		pprot_en                     = c.pprot_en;
+		pslverr_en                   = c.pslverr_en;
+		drive_reset_values_when_idle = c.drive_reset_values_when_idle;
+		randomize_idle_payload       = c.randomize_idle_payload;
+		check_undefined_data_lanes   = c.check_undefined_data_lanes;
+		default_min_wait_states      = c.default_min_wait_states;
+		default_max_wait_states      = c.default_max_wait_states;
+		enable_trans_log             = c.enable_trans_log;
+		trans_log_file               = c.trans_log_file;
+		trans_log_combined_file      = c.trans_log_combined_file;
+		trans_log_format             = c.trans_log_format;
+	endfunction : do_copy
+
+
 	// Validates the configuration against the spec rules and the MAX caps.
 	// Emits uvm_error for each problem and still returns 1 so the test sees
 	// them all in one shot.
