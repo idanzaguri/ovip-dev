@@ -48,6 +48,13 @@ breaks are called out explicitly in their changelog entry.
   reported that next snoop. It takes the CR handshake and the CD beats of a
   snoop in any order now. It still follows one snoop at a time: an AC
   handshake before the previous snoop is complete is not seen.
+- The master driver asserted CDVALID only after the CR handshake. A master
+  must not wait for CRREADY before it asserts CDVALID, and an interconnect
+  may wait for CDVALID before it asserts CRREADY (D3.9): against such an
+  interconnect the snoop never ended. `snoop_phase_driver` drives the CR
+  response and the CD beats at the same time now, and neither waits for the
+  handshake of the other. Against the VIP slave driver the handshakes fall
+  on the same clock edges as before, and CDVALID rises one cycle earlier.
 
 ## [0.1.2] -- 2026-10-26
 

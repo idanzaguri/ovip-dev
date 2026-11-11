@@ -167,30 +167,37 @@ task ovip_ace_master_driver::snoop_phase_driver();
 		snoop_tr.acprot       = vif.monitor_cb.acprot;
 		build_snoop_response(snoop_tr);
 
-		// Drive CR. Spec D3.9: CRVALID must not wait for CRREADY.
-		vif.master_cb.crvalid <= 1'b1;
-		vif.master_cb.crresp  <= { snoop_tr.snoop_resp.was_unique,
-		                           snoop_tr.snoop_resp.is_shared,
-		                           snoop_tr.snoop_resp.pass_dirty,
-		                           snoop_tr.snoop_resp.error,
-		                           snoop_tr.snoop_resp.data_transfer };
-		@(vif.master_cb iff vif.master_cb.crready);
-		vif.master_cb.crvalid <= 1'b0;
-
-		// If the response signaled a data transfer, drive CD beats.
-		if(snoop_tr.snoop_resp.data_transfer && snoop_tr.snoop_data_beats.size())
-		begin
-			int n = snoop_tr.snoop_data_beats.size();
-			foreach(snoop_tr.snoop_data_beats[i])
+		// Drive CR and CD side by side. Spec D3.9: CRVALID and CDVALID must
+		// not wait for CRREADY or CDREADY, so neither channel waits for the
+		// handshake of the other.
+		fork
+			// Drive CR.
 			begin
-				vif.master_cb.cdvalid <= 1'b1;
-				vif.master_cb.cddata  <= snoop_tr.snoop_data_beats[i];
-				vif.master_cb.cdlast  <= (i == n - 1);
-				@(vif.master_cb iff vif.master_cb.cdready);
+				vif.master_cb.crvalid <= 1'b1;
+				vif.master_cb.crresp  <= { snoop_tr.snoop_resp.was_unique,
+				                           snoop_tr.snoop_resp.is_shared,
+				                           snoop_tr.snoop_resp.pass_dirty,
+				                           snoop_tr.snoop_resp.error,
+				                           snoop_tr.snoop_resp.data_transfer };
+				@(vif.master_cb iff vif.master_cb.crready);
+				vif.master_cb.crvalid <= 1'b0;
 			end
-			vif.master_cb.cdvalid <= 1'b0;
-			vif.master_cb.cdlast  <= 1'b0;
-		end
+
+			// If the response signaled a data transfer, drive CD beats.
+			if(snoop_tr.snoop_resp.data_transfer && snoop_tr.snoop_data_beats.size())
+			begin
+				int n = snoop_tr.snoop_data_beats.size();
+				foreach(snoop_tr.snoop_data_beats[i])
+				begin
+					vif.master_cb.cdvalid <= 1'b1;
+					vif.master_cb.cddata  <= snoop_tr.snoop_data_beats[i];
+					vif.master_cb.cdlast  <= (i == n - 1);
+					@(vif.master_cb iff vif.master_cb.cdready);
+				end
+				vif.master_cb.cdvalid <= 1'b0;
+				vif.master_cb.cdlast  <= 1'b0;
+			end
+		join
 	end
 endtask : snoop_phase_driver
 
