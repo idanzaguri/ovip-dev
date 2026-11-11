@@ -120,6 +120,13 @@ breaks are called out explicitly in their changelog entry.
   waits column 50 characters wide, against 5 in the header, so every
   `setup_time` stood 45 characters to the right of its name. The column
   is 5 wide now.
+- A SETUP cycle sampled on the same clock edge as PRESETn LOW could be
+  taken as the start of a transfer: X/Z checks, a transaction on
+  `analysis_port_cont`, a request forwarded to the slave sequence. It
+  depended on which thread of the monitor the simulator woke first on
+  that edge. 0.3.0 fixed the later edges of a transfer only. The monitor
+  now tests PRESETn where it detects a SETUP cycle, from IDLE and on the
+  cycle after a completion, and the slave driver does the same.
 - README and the comment in `ovip_apb_defines.sv`: a bare `tr.randomize()`
   of an `ovip_apb_trans` is not inside the agent's widths. The item does
   not know the cfg, so with `addr_width = 16` every randomized item got
@@ -169,6 +176,10 @@ breaks are called out explicitly in their changelog entry.
   7.500ns, and `%t` must keep the format that `tb.sv` set. The test also
   reads the two log files back, the header and one line per transfer
   (not on Verilator).
+- `ovip_apb_reset_on_setup_test`: a reset sampled on the same edge as a
+  SETUP cycle, from IDLE and back to back, each on an even and on an odd
+  clock cycle. Neither monitor may publish that SETUP on
+  `analysis_port_cont`, and the traffic after the release is checked.
 
 ## [0.3.0] -- 2026-10-26
 

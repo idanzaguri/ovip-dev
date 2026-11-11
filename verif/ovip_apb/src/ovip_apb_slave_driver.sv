@@ -111,7 +111,7 @@ task ovip_apb_slave_driver::response_driver();
 		// pushed the request to the slave sequence at this same edge; the
 		// sequence answers in zero time.
 		if(!at_setup)
-			@(vif.slave_cb iff (vif.slave_cb.psel === 1'b1 && vif.slave_cb.penable !== 1'b1));
+			@(vif.slave_cb iff (vif.slave_cb.presetn === 1'b1 && vif.slave_cb.psel === 1'b1 && vif.slave_cb.penable !== 1'b1));
 		at_setup = 0;
 
 		seq_item_port.get_next_item(req);

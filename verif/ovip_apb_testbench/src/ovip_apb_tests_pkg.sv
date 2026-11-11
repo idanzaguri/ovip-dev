@@ -23,4 +23,5 @@ package ovip_apb_tests_pkg;
 	`include "ovip_apb_read_strb_test.sv"
 	`include "ovip_apb_slave_seq_knobs_test.sv"
 	`include "ovip_apb_trans_log_test.sv"
+	`include "ovip_apb_reset_on_setup_test.sv"
 endpackage : ovip_apb_tests_pkg

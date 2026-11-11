@@ -201,6 +201,9 @@ task ovip_apb_monitor::bus_monitor();
 		while(!at_setup)
 		begin
 			@(vif.monitor_cb);
+			// A cycle sampled with PRESETn LOW starts nothing: rst_monitor
+			// ends this thread on the same edge, before or after it wakes.
+			if(vif.monitor_cb.presetn !== 1'b1) continue;
 			if(vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable !== 1'b1)
 				at_setup = 1;
 			else if(vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable === 1'b1)
@@ -283,6 +286,7 @@ task ovip_apb_monitor::track_transfer(output bit at_setup);
 	// End-of-transfer rule: PENABLE must be deasserted on the next cycle
 	// (which is either IDLE or the next transfer's SETUP cycle).
 	@(vif.monitor_cb);
+	if(vif.monitor_cb.presetn !== 1'b1) return;   // a reset: no check, and no next SETUP (see above)
 	if(vif.monitor_cb.penable === 1'b1)
 		`uvm_error({MESSAGE_TAG, "APB_MON/FSM"}, "PENABLE still asserted on the cycle after the transfer completed (spec section 3.1: PENABLE is deasserted at the end of the transfer).")
 	at_setup = (vif.monitor_cb.psel === 1'b1 && vif.monitor_cb.penable !== 1'b1);
