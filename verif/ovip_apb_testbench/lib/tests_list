@@ -3,6 +3,8 @@ ovip_apb_fsm_violation_test
 ovip_apb_idle_payload_test
 ovip_apb_mid_test_reset_gap_test
 ovip_apb_mid_test_reset_test
+ovip_apb_narrow_bus_apb3_test
+ovip_apb_narrow_bus_test
 ovip_apb_slave_out_of_range_test
 ovip_apb_smoke_test
 ovip_apb_strobe_test

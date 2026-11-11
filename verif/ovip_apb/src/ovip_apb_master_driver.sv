@@ -208,7 +208,10 @@ function bit ovip_apb_master_driver::check_trans_validity(ovip_apb_trans tr);
 	if(tr.write)
 	begin
 		`OVIP_APB_CHECK_VALUE_VS_SIGNAL_WIDTH({MESSAGE_TAG, "APB_DRV/TR_CHK"}, "PWDATA", tr.wdata, cfg.data_width*8, err_flag)
-		`OVIP_APB_CHECK_VALUE_VS_SIGNAL_WIDTH({MESSAGE_TAG, "APB_DRV/TR_CHK"}, "PSTRB",  tr.strb,  cfg.data_width,   err_flag)
+		// strb is driven only on an agent with PSTRB. All ones means every
+		// lane of the bus, whatever its width (the default of apb_write).
+		if(cfg.pstrb_en && !(&tr.strb))
+			`OVIP_APB_CHECK_VALUE_VS_SIGNAL_WIDTH({MESSAGE_TAG, "APB_DRV/TR_CHK"}, "PSTRB",  tr.strb,  cfg.data_width,   err_flag)
 	end
 	else if(tr.strb != 0)
 	begin

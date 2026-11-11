@@ -57,6 +57,13 @@ breaks are called out explicitly in their changelog entry.
   with the tests the monitor uses: a cycle that is not ACCESS ends the
   response, and when it is a SETUP cycle the response to the new request
   starts on that edge.
+- `apb_write` with its default `strb` argument (all ones) made the master
+  driver print "Argument 0xf exceeds the configured width of PSTRB" for
+  every write on an 8-bit or 16-bit bus (`data_width` 1 or 2). The data
+  was right: the driver masks the strobes to the bus width. The driver no
+  longer checks `strb` on an agent with `pstrb_en = 0`, where it is not
+  driven, and it takes all ones as every lane of the bus. A strobe with a
+  bit above the bus width that is not all ones still gets the warning.
 
 ### Added -- testbench
 
@@ -75,6 +82,11 @@ breaks are called out explicitly in their changelog entry.
   with `check_undefined_data_lanes`; on a lane with a HIGH strobe, and on
   every lane of agents with no PSTRB, they are always reported. An X that
   stays must give `APB_MON/XZ_CHECK` and no `APB_MON/STABILITY`.
+- `ovip_apb_narrow_bus_test` (16-bit bus, APB4 with PSTRB) and
+  `ovip_apb_narrow_bus_apb3_test` (8-bit bus, APB3 agents with no PSTRB
+  and no PPROT): eight writes with the default strobes of `apb_write` and
+  their read-backs, with no `APB_DRV/TR_CHK` warning, then one write with
+  a strobe bit above the bus width, which warns only where PSTRB exists.
 
 ## [0.3.0] -- 2026-10-26
 
