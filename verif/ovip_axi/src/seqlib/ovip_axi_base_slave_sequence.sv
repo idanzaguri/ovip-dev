@@ -117,12 +117,20 @@ class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 	// backing (register slave, traffic-shaping stub, ...) skips memory setup
 	// here and overrides `populate_data_from_mem` / `write_transaction_to_mem`
 	// with its own read/write logic.
-	virtual task pre_body();
+	// body() calls it first, so the sequence also works when it is started
+	// with call_pre_post = 0, as the uvm_do macros start a child sequence. A
+	// subclass whose body() does not call super.body() gets it from
+	// pre_body(), or calls it itself.
+	virtual function void setup_mem_backing();
 		if(mem == null) return;
 		memory_word_size = mem.get_word_size();
 		virt_mem_trans = ovip_axi_trans::type_id::create("virt_mem_trans");
 		virt_mem_trans.size      = ovip_axi_size_t'($clog2(memory_word_size));
 		virt_mem_trans.bus_width = ovip_axi_bus_width_t'(memory_word_size);
+	endfunction : setup_mem_backing
+
+	virtual task pre_body();
+		setup_mem_backing();
 	endtask : pre_body
 	
 	function void write_incr_burst_transaction_to_mem(ovip_axi_trans tr);
@@ -430,6 +438,7 @@ class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 	//   5. finish_item(req) -- this must be reached in ZERO simulation time
 	//      from the start_item above. Do not insert delays here.
 	virtual task body();
+		setup_mem_backing();
 		forever
 		begin
 			p_sequencer.response_req_port.get(req);

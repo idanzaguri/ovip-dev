@@ -126,6 +126,12 @@ breaks are called out explicitly in their changelog entry.
   transaction. The README documents the field, which it did not name: the
   unit is microseconds of simulation time, the default is 50, and the
   watchdog ends the run with a `UVM_FATAL`, in a passive monitor too.
+- `ovip_axi_base_slave_sequence` sets up its memory backing at the start
+  of `body()` too, in the new `setup_mem_backing()`. It did so in
+  `pre_body()` only, which a start with `call_pre_post = 0` skips, as the
+  `uvm_do` macros do for a child sequence: the first request then hit a
+  null handle. A subclass whose `body()` does not call `super.body()` and
+  that is started this way calls `setup_mem_backing()` itself.
 - Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,
@@ -133,6 +139,8 @@ breaks are called out explicitly in their changelog entry.
 
 ### Added -- testbench
 
+- `ovip_axi_slave_seq_call_pre_post_test`: the base slave sequence started
+  with `call_pre_post = 0` serves a write and its read-back.
 - `ovip_axi3_wr_in_aw_order_test`: the traffic of `ovip_axi3_wr_ooo_test`
   with a reorder window of ten writes and without the error injection bit.
   The first W beats follow the AW order and no monitor reports anything.
