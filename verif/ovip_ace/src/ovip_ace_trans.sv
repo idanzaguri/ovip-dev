@@ -246,6 +246,70 @@ class ovip_ace_trans extends ovip_axi_trans;
 		state_hint_valid     = that.state_hint_valid;
 	endfunction : do_copy
 
+
+	// Compare two ovip_ace_trans, by the fields that map to interface signals
+	// (the policy of ovip_axi_trans::do_compare). The two must have the same
+	// direction. A snoop compares its AC, CR and CD fields and none of the AXI
+	// fields, which it does not use. A master-initiated transaction compares
+	// the AXI fields and the ACE fields of its channels: AxDOMAIN, AxSNOOP and
+	// AxBAR, AWUNIQUE on a write, IsShared and PassDirty (RRESP[3:2]) on a
+	// read.
+	virtual function bit do_compare(uvm_object rhs, uvm_comparer comparer);
+		ovip_ace_trans that;
+		if(!$cast(that, rhs)) return 0;
+		if(direction != that.direction) return 0;
+		if(direction == OVIP_ACE_SNOOP)
+			return snoop_addr       == that.snoop_addr
+				&& acsnoop_code     == that.acsnoop_code
+				&& acprot           == that.acprot
+				&& snoop_resp       == that.snoop_resp
+				&& snoop_data_beats == that.snoop_data_beats;
+		if(!super.do_compare(rhs, comparer)) return 0;
+		if(domain != that.domain || bar != that.bar) return 0;
+		if(tr_type == OVIP_AXI_WRITE_TRANS)
+			return snoop[2:0] == that.snoop[2:0]
+				&& awunique   == that.awunique;
+		return snoop      == that.snoop
+			&& is_shared  == that.is_shared
+			&& pass_dirty == that.pass_dirty;
+	endfunction : do_compare
+
+
+	// Per-field diff of the mismatches that do_compare sees, in the format of
+	// ovip_axi_trans::diff: `this` is read as "expected", `rhs` as "actual".
+	virtual function string diff(ovip_axi_trans rhs);
+		ovip_ace_trans that;
+		string s = "";
+		if(!$cast(that, rhs))
+			return "  type:       expected=ovip_ace_trans    actual is not an ovip_ace_trans\n";
+		if(direction != that.direction)
+			return $sformatf("  direction:  expected=%s       actual=%s\n", direction.name(), that.direction.name());
+		if(direction == OVIP_ACE_SNOOP)
+		begin
+			if(snoop_addr       != that.snoop_addr      ) s = {s, $sformatf("  snoop_addr:       expected=0x%0h    actual=0x%0h\n", snoop_addr,       that.snoop_addr)};
+			if(acsnoop_code     != that.acsnoop_code    ) s = {s, $sformatf("  acsnoop_code:     expected=0b%4b    actual=0b%4b\n", acsnoop_code,     that.acsnoop_code)};
+			if(acprot           != that.acprot          ) s = {s, $sformatf("  acprot:           expected=0b%3b     actual=0b%3b\n", acprot,           that.acprot)};
+			if(snoop_resp       != that.snoop_resp      ) s = {s, $sformatf("  snoop_resp:       expected=0b%5b   actual=0b%5b\n", snoop_resp,       that.snoop_resp)};
+			if(snoop_data_beats != that.snoop_data_beats) s = {s, $sformatf("  snoop_data_beats: expected=%p       actual=%p\n",  snoop_data_beats, that.snoop_data_beats)};
+			return s;
+		end
+		s = super.diff(rhs);
+		if(domain != that.domain) s = {s, $sformatf("  domain:     expected=%s       actual=%s\n", domain.name(), that.domain.name())};
+		if(bar    != that.bar   ) s = {s, $sformatf("  bar:        expected=%s       actual=%s\n", bar.name(),    that.bar.name())};
+		if(tr_type == OVIP_AXI_WRITE_TRANS)
+		begin
+			if(snoop[2:0] != that.snoop[2:0]) s = {s, $sformatf("  snoop:      expected=0b%3b    actual=0b%3b\n", snoop[2:0], that.snoop[2:0])};
+			if(awunique   != that.awunique  ) s = {s, $sformatf("  awunique:   expected=%0b      actual=%0b\n",   awunique,   that.awunique)};
+		end
+		else
+		begin
+			if(snoop      != that.snoop     ) s = {s, $sformatf("  snoop:      expected=0b%4b    actual=0b%4b\n", snoop,      that.snoop)};
+			if(is_shared  != that.is_shared ) s = {s, $sformatf("  is_shared:  expected=%0b      actual=%0b\n",   is_shared,  that.is_shared)};
+			if(pass_dirty != that.pass_dirty) s = {s, $sformatf("  pass_dirty: expected=%0b      actual=%0b\n",   pass_dirty, that.pass_dirty)};
+		end
+		return s;
+	endfunction : diff
+
 endclass : ovip_ace_trans
 
 `endif

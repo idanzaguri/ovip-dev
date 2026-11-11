@@ -128,6 +128,17 @@ breaks are called out explicitly in their changelog entry.
   ACE master driver that never existed. They say what the constraints cover
   and what the caller has to constrain (README, "Randomizing an
   `ovip_ace_trans`").
+- `compare()` of two `ovip_ace_trans` looked at the AXI fields only: a
+  ReadShared in the Inner Shareable domain equalled a ReadUnique in the
+  Outer Shareable domain with IsShared and PassDirty set, and
+  `ovip_ace_scoreboard` counted the pair as matched. Two snoops with
+  different addresses, types or responses were equal as well.
+  `ovip_ace_trans` has its own `do_compare()` and `diff()` now. The two
+  items must have the same `direction`. A master-initiated item also
+  compares `domain`, `snoop`, `bar`, and `awunique` on a write or
+  `is_shared` and `pass_dirty` on a read. A snoop compares `snoop_addr`,
+  `acsnoop_code`, `acprot`, `snoop_resp` and `snoop_data_beats`, and none of
+  the AXI fields. A scoreboard that passed may report `AXI_SB/MISMATCH` now.
 
 ## [0.1.2] -- 2026-10-26
 
