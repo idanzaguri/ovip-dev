@@ -14,16 +14,24 @@ profiles via a runtime `cfg.profile` switch.
 > **What that means, concretely:**
 >
 > - The code **compiles cleanly** on Questa and the coherent-loopback example
->   **runs to `UVM_ERROR : 0`** for basic AR/AW/R traffic with the ACE coherency
->   fields (AxDOMAIN / AxSNOOP, RRESP\[3:2\]) and for one injected snoop, which
->   both monitors report (`ACE_MON/SNOOP`). That is the *only* thing that has
->   been observed to work.
-> - **Snoop responses with data (CD), RACK / WACK sequencing, the cache-line
->   and ACE-Lite protocol checks, and the scoreboard have NOT been confirmed in
->   simulation.**
-> - No regression exists for this VIP. No waveform has been reviewed against the
->   spec. Treat every check and every driven signal as **unproven** until you
->   verify it yourself.
+>   **runs to `UVM_ERROR : 0`** and checks its own results: AR/AW/R/B traffic
+>   with the ACE coherency fields (AxDOMAIN / AxSNOOP, RRESP\[3:2\]), the read
+>   data against the written data, a RACK or WACK for every transaction, and
+>   one injected snoop, which both monitors report (`ACE_MON/SNOOP`).
+> - An audit found errors in the snoop path, in RACK / WACK and in several
+>   monitor checks. They are fixed (see the [CHANGELOG](CHANGELOG.md)), and
+>   each fix was checked with a **directed test on Questa and on Verilator**
+>   (the constraints of `ovip_ace_trans` on Verilator only). The tests cover
+>   the snoop channels (CR and CD in every legal order, with and without data,
+>   several snoops, a reset in the middle), RACK / WACK, the AxSNOOP / AxDOMAIN
+>   / AWUNIQUE and cache-line checks with legal and illegal transactions, the
+>   snoop response checks, and ACE-Lite. **These tests are not in the
+>   repository.** They ran VIP against VIP and against small drivers written
+>   for one test, never against a real ACE master or interconnect.
+> - **No regression exists for this VIP.** No waveform has been reviewed against
+>   the spec, and parts of the spec are not modeled (see
+>   [Spec coverage](#spec-coverage)). Treat every check and every driven signal
+>   as **unproven** until you verify it yourself.
 >
 > **Do not use this in a sign-off environment as-is.** It is published as a
 > starting point for the community to verify and harden. If you want to help,
@@ -87,7 +95,9 @@ The override is global. It is not limited to the ACE agent:
   RRESP\[3:2\], AWUNIQUE, the full AxSNOOP/AxDOMAIN envelope.
 - **`OVIP_ACE_PROFILE_ACE_LITE`** -- IO-coherent subset: no snoop channels, no
   RACK/WACK, RRESP\[3:2\] tied off; permitted transactions restricted to the
-  Table D11-1 / D11-2 subset (enforced by the monitor).
+  Table D11-1 / D11-2 subset. The monitor reports a coherent read or a
+  memory-update write that the subset does not have. It does not report a
+  DVM transaction.
 
 ## Randomizing an `ovip_ace_trans`
 
@@ -131,14 +141,41 @@ reads, and injects one snoop. It checks that each read returns the written
 data and that the master's monitor reports the snoop. `make` to run it. (See
 the banner above for what is and is not verified.)
 
-## Spec coverage (as written, unverified)
+## Spec coverage
 
-The monitor contains inline checks derived from IHI 0022H: reserved
-AxSNOOP/ACSNOOP encodings, domain/snoop consistency (D3.1.1), cache-line-size
-addressing (D3.1.6), AWUNIQUE/WriteEvict rules (D3-9 / D2.1.2), the ACE-Lite
-permitted subset (D11), snoop-response consistency (D3.7 / D5.4), and RACK/WACK
-sequencing (D6.2). **None of these checks has been validated against a known-good
-or known-bad stimulus.**
+What `ovip_ace_monitor` reports, from IHI 0022H Part D:
+
+| Channel | Reported as a `uvm_error` |
+|---|---|
+| AR | A reserved ARSNOOP encoding (Table D3-7). |
+| AR | ReadShared, ReadClean, ReadNotSharedDirty, ReadUnique, CleanUnique or MakeUnique in a domain that is not Inner or Outer Shareable (Table D3-7). |
+| AR | A cache line read (the six above, CleanShared, CleanInvalid, MakeInvalid) that is not one cache line long, that is a FIXED burst, or that is an INCR burst not aligned to the cache line (Table D3-10). A WRAP burst may start at any AxSIZE-aligned address of the line. |
+| AW | A reserved AWSNOOP encoding, and a write type in a domain that Table D3-8 does not give it. |
+| AW | AWUNIQUE LOW on a WriteEvict, or HIGH on a WriteClean (Table D3-9). A WriteEvict when `cfg.supports_write_evict` is 0. |
+| AR, AW | In ACE-Lite: the six coherent reads above, and a write other than WriteNoSnoop, WriteUnique and WriteLineUnique (Tables D11-1, D11-2). |
+| AC, CR, CD | A reserved ACSNOOP encoding (Table D3-19). DataTransfer on a DVM snoop (D13.2.5). PassDirty without DataTransfer (Table D3-22). A CD burst that is not one cache line long. |
+| AC, CR, CD | A payload that changes or a VALID that falls before the handshake (D3.6.2, D3.7, D3.8), compared over `cfg.acaddr_width` and `cfg.cddata_width` bits. X or Z on a snoop VALID or READY and on RACK or WACK. |
+| RACK, WACK | An acknowledge with no completed transaction to acknowledge. A completed read with no RACK, or write with no WACK, when the test ends (D3.3, D3.5). |
+
+The last three rows apply in the ACE profile only. The checks of
+`ovip_axi_monitor` run as well. The directed tests named in the banner
+exercised every row with legal and illegal stimulus. Of the stability and
+X / Z row they covered a change of each payload, a falling ACVALID and X on
+RACK.
+
+Limits of what is there:
+
+- The snoop monitor and the slave driver follow one snoop at a time. An AC
+  handshake before the previous snoop has its CR handshake and its last CD
+  beat is not seen.
+- RACK and WACK are counted. They carry no ID, so the monitor cannot tell
+  which transaction an acknowledge belongs to, and it does not check the
+  D6.2 order between a response, its acknowledge and a snoop to the same
+  cache line.
+- Nothing else of Part D is checked or modeled: no cache state model, no
+  snoop predictor, no DVM or barrier semantics, no AxCACHE, no single-transfer
+  responses, no Evict without data. [CONTRIBUTING.md](CONTRIBUTING.md) lists
+  the known gaps.
 
 ## License
 

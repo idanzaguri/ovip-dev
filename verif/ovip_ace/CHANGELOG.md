@@ -180,6 +180,21 @@ breaks are called out explicitly in their changelog entry.
   say so. A plain `ovip_axi` agent in the same test gets `ovip_ace_trans`
   items, and an override of `ovip_axi_trans` that the test set earlier is
   replaced. The code is unchanged.
+- Two monitor messages cited the wrong place: "DVM must not transfer data
+  (D5.4)" and "PassDirty set without DataTransfer (Table D3-21)". Part D has
+  no D5.4. The DVM rule is in D13.2.5 and the PassDirty rule in Table D3-22,
+  and the messages, the comments and the docs cite those now.
+- README and CONTRIBUTING: the banner and the task list say what the example
+  checks and what the directed tests of the audit covered. "Spec coverage"
+  lists each monitor check as it is now, with its limits. CONTRIBUTING gets
+  a "Known gaps" section with what the audit found and did not fix: the
+  transactions with a single R transfer, Evict and write barriers without W
+  data, AxCACHE, one snoop at a time. It said that barriers are "rejected by
+  config/trans": an item built with AxBAR\[0\] = 1 goes on the wire with no
+  message.
+- Comments: `ovip_ace_types.sv` no longer says that `check_config` flags a
+  barrier AxBAR, and the header of `ovip_ace_slave_driver.sv` no longer
+  describes a RACK / WACK counter that the file does not have.
 
 ## [0.1.2] -- 2026-10-26
 

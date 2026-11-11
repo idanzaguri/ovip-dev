@@ -16,8 +16,9 @@
 //     transactions (D3.3, D3.5): an acknowledge with none owed is an error,
 //     and one that is still owed when the test ends is reported.
 //   - Inline protocol checks cover the legal AxSNOOP/AxDOMAIN envelope (D3.1),
-//     the cache-line-size addressing rules (D3.1.6), the ACE-Lite permitted
-//     subset (D11), and the snoop-response consistency rules (D3.7 / D5.1).
+//     the cache-line-size addressing rules for reads (D3.1.6), the ACE-Lite
+//     permitted subset (D11), and the snoop-response consistency rules (D3.7,
+//     D13.2.5). The README lists each check and what is not checked.
 //
 // Scope note (v0.1): the snoop-channel monitor assumes a single outstanding
 // snoop at a time (the AC handshake, then its CR handshake and its CD beats in
@@ -223,7 +224,7 @@ task ovip_ace_monitor::snoop_channel_monitor();
 		begin
 			@(vif.monitor_cb iff vif.monitor_cb.aresetn);
 
-			// CR handshake -- the master's snoop response.
+			// CR handshake: the master's snoop response.
 			if(!got_cr && vif.monitor_cb.crvalid && vif.monitor_cb.crready)
 			begin
 				snoop_tr.snoop_resp = '{
@@ -236,7 +237,7 @@ task ovip_ace_monitor::snoop_channel_monitor();
 				got_cr = 1;
 			end
 
-			// CD handshake -- one beat of snoop data.
+			// CD handshake: one beat of snoop data.
 			if(!got_cdlast && vif.monitor_cb.cdvalid && vif.monitor_cb.cdready)
 			begin
 				snoop_tr.snoop_data_beats.push_back(vif.monitor_cb.cddata & CDDATA_MASK);
@@ -560,17 +561,17 @@ function void ovip_ace_monitor::check_snoop(ovip_ace_trans tr);
 
 	is_dvm = (s == OVIP_ACE_ACSNOOP_DVM_COMPLETE || s == OVIP_ACE_ACSNOOP_DVM_MESSAGE);
 
-	// A DVM snoop never transfers snoop data (D5.4).
+	// A DVM snoop never transfers snoop data (D13.2.5).
 	if(is_dvm && tr.snoop_resp.data_transfer)
 	begin
-		`uvm_error(tag, "CRRESP.DataTransfer set on a DVM snoop; DVM must not transfer data (D5.4)")
+		`uvm_error(tag, "CRRESP.DataTransfer set on a DVM snoop; DVM must not transfer data (D13.2.5)")
 		tr.monitor_error = 1;
 	end
 
-	// PassDirty is only meaningful when data is transferred (Table D3-21).
+	// PassDirty is only meaningful when data is transferred (Table D3-22).
 	if(tr.snoop_resp.pass_dirty && !tr.snoop_resp.data_transfer)
 	begin
-		`uvm_error(tag, "CRRESP.PassDirty set without CRRESP.DataTransfer (Table D3-21)")
+		`uvm_error(tag, "CRRESP.PassDirty set without CRRESP.DataTransfer (Table D3-22)")
 		tr.monitor_error = 1;
 	end
 

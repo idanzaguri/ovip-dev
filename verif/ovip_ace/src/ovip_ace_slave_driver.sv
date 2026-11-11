@@ -10,10 +10,8 @@
 //     internal mailbox and drives AC, then captures master's CR (and
 //     optionally CD) into the same trans handle for the test to inspect.
 //     Tests push snoops via push_snoop(snoop_tr).
-//   - RACK / WACK monitor on the slave side -- captures the master's
-//     acknowledge pulses so D6.2 sequencing rules can be enforced by the
-//     monitor / scoreboard. (Currently just counts; the rule check itself
-//     belongs to the monitor.)
+//
+// The driver does not use RACK / WACK: ovip_ace_monitor counts them.
 
 class ovip_ace_slave_driver extends ovip_axi_slave_driver #(virtual ovip_ace_agent_if);
 
