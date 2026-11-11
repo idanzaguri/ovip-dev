@@ -99,6 +99,9 @@ breaks are called out explicitly in their changelog entry.
   one acknowledge per completed transaction in the cycle after its last
   handshake now: back-to-back completions give RACK or WACK HIGH in
   consecutive cycles.
+- An ACE-Lite master drove RACK and WACK. ACE-Lite has neither signal
+  (D11.1). `rack_wack_driver` runs in the ACE profile only now, and an
+  ACE-Lite master leaves both wires LOW.
 
 ## [0.1.2] -- 2026-10-26
 

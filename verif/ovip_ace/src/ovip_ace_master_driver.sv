@@ -136,13 +136,10 @@ endfunction : sample_rd_response
 
 task ovip_ace_master_driver::extra_forks();
 	fork
-		rack_wack_driver();
-		// ACE-Lite has no snoop channels, no RACK/WACK -- the cb wires are
-		// still present in the interface but the master leaves them at
-		// reset values. The rack_wack_driver above never observes a
-		// handshake on its trigger paths if those signals are unused, so
-		// it is safe to fork it unconditionally; only snoop responses are
-		// gated by profile here.
+		// ACE-Lite has no snoop channels and no RACK/WACK (D11.1). The cb
+		// wires are still present in the interface but the master leaves
+		// them at reset values: both drivers run in the ACE profile only.
+		if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) rack_wack_driver();
 		if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE) snoop_phase_driver();
 	join_none
 endtask : extra_forks
