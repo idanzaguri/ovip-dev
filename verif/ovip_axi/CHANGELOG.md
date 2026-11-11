@@ -11,6 +11,11 @@ breaks are called out explicitly in their changelog entry.
 
 ### Added -- VIP
 
+- On AXI4 the monitor reports a reserved AxCACHE value, one that Table A4-5
+  of the spec does not list (`0b0100`, `0b0101`, `0b1000`, `0b1001`,
+  `0b1100`, `0b1101`), as `AXI_MON/WR` or `AXI_MON/RD`, when the agent has
+  the signal (`awcache_en`, `arcache_en`). AxCACHE was sampled and never
+  checked. AXI3 agents are not checked.
 - The monitor checks the exit from reset: a VALID that is high on the first
   rising clock edge where ARESETn is high after a reset is
   `AXI_MON/BAD_VALIDATOR` (spec A3.1.2, Figure A3-1). It was not checked.

@@ -153,6 +153,7 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	// Functions for checking channel activity.￼
 	extern virtual task check_outstanding();
 	extern virtual function void check_address_phase(ovip_axi_trans tr);
+	extern virtual function void check_axcache(ovip_axi_trans tr);
 	extern virtual function void check_data_phase(ovip_axi_trans tr);
 	extern virtual function void check_write_response(ovip_axi_trans tr);
 
@@ -491,6 +492,26 @@ endfunction : check_address_phase
 
 
 
+// AXI4: an AxCACHE value that Table A4-5 of the spec does not list is
+// reserved. The check runs when the agent has the signal (cfg.awcache_en for
+// a write, cfg.arcache_en for a read). The request itself stays usable, so
+// tr.monitor_error is not set.
+function void ovip_axi_monitor::check_axcache(ovip_axi_trans tr);
+	bit is_write = (tr.tr_type == OVIP_AXI_WRITE_TRANS);
+
+	if(cfg.protocol_type != OVIP_PROTOCOL_AXI4) return;
+	if(is_write ? !cfg.awcache_en : !cfg.arcache_en) return;
+
+	if(!(tr.axcache inside {4'b0000, 4'b0001, 4'b0010, 4'b0011, 4'b0110, 4'b0111, 4'b1010, 4'b1011, 4'b1110, 4'b1111}))
+	begin
+		if(is_write)
+			`uvm_error({MESSAGE_TAG, "AXI_MON/WR"}, $sformatf("AWCACHE=0b%04b is a reserved value on AXI4 (spec Table A4-5).", tr.axcache))
+		else
+			`uvm_error({MESSAGE_TAG, "AXI_MON/RD"}, $sformatf("ARCACHE=0b%04b is a reserved value on AXI4 (spec Table A4-5).", tr.axcache))
+	end
+endfunction : check_axcache
+
+
 function void ovip_axi_monitor::check_data_phase(ovip_axi_trans tr);
 	if(!tr.valid_address_phase) return;
 
@@ -821,6 +842,7 @@ task ovip_axi_monitor::waddr_phase_monitor();
 		check_xz_write_address();
 		sample_write_address(tr);
 		check_address_phase(tr);
+		check_axcache(tr);
 		tr.addr_phase_time = $realtime;
 		tr.valid_address_phase = 1;
 		tr.is_narrow_transfer = (2**tr.size != int'(cfg.bus_width));
@@ -1028,6 +1050,7 @@ task ovip_axi_monitor::raddr_phase_monitor();
 		check_xz_read_address();
 		sample_read_address(tr);
 		check_address_phase(tr);
+		check_axcache(tr);
 
 		rd_address_phase_order.push_back(tr.id);
 

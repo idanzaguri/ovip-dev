@@ -22,6 +22,11 @@ class ovip_axi_monitor_checks_base_test extends ovip_axi_base_test;
 		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
 		master_cfg.agent_tag = "M";
 		slave_cfg.agent_tag  = "S";
+		// AxCACHE is on the bus
+		master_cfg.awcache_en = 1;
+		slave_cfg.awcache_en  = 1;
+		master_cfg.arcache_en = 1;
+		slave_cfg.arcache_en  = 1;
 		// the two monitors report in an order that the simulator picks
 		custom_report_server.in_order = 0;
 	endfunction : build_phase
@@ -474,6 +479,32 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("VALID from the second edge after reset");
 	endtask : scen_reset_exit
 
+	// AXI4: an AxCACHE value that Table A4-5 of the spec does not list is
+	// reserved. A write and a read with such a value, then with a legal one.
+	task scen_axcache();
+		expect_error("AXI_MON/WR\\] AWCACHE=0b0100 is a reserved value on AXI4");
+		master_vif.master_cb.awcache <= 4'b0100;
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		expect_error("AXI_MON/RD\\] ARCACHE=0b1001 is a reserved value on AXI4");
+		master_vif.master_cb.arcache <= 4'b1001;
+		ar(2, 'h100);
+		r(2, 'h1, 1);
+		scenario_end("reserved AxCACHE");
+
+		master_vif.master_cb.awcache <= 4'b1010;
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		master_vif.master_cb.arcache <= 4'b0110;
+		ar(2, 'h100);
+		r(2, 'h1, 1);
+		master_vif.master_cb.awcache <= 0;
+		master_vif.master_cb.arcache <= 0;
+		scenario_end("legal AxCACHE");
+	endtask : scen_axcache
+
 	// What is left on the bus when the test ends: a read with no data, a
 	// write with no data and a write with no response. The monitors report
 	// them in report_phase, with the tag of their agent. This is the last
@@ -500,6 +531,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scen_beat_count();
 		scen_early_response();
 		scen_reset_exit();
+		scen_axcache();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
@@ -537,6 +569,21 @@ class ovip_axi3_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("response before the address");
 	endtask : scen_response_before_address
 
+	// The reserved AxCACHE values of AXI4 are not checked on AXI3: a write
+	// and a read with AxCACHE 0b0100 are clean.
+	task scen_axcache();
+		master_vif.master_cb.awcache <= 4'b0100;
+		aw(1, 'h100);
+		w(1, 'h1, 'hFF, 1);
+		b(1);
+		master_vif.master_cb.arcache <= 4'b0100;
+		ar(2, 'h100);
+		r(2, 'h1, 1);
+		master_vif.master_cb.awcache <= 0;
+		master_vif.master_cb.arcache <= 0;
+		scenario_end("AxCACHE on AXI3");
+	endtask : scen_axcache
+
 	// What is left on the bus when the test ends: the data of a write with
 	// no address. The monitors report it in report_phase, with the tag of
 	// their agent. This is the last scenario of the test.
@@ -552,6 +599,7 @@ class ovip_axi3_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		cyc(10); // past the reset of tb.sv
 
 		scen_response_before_address();
+		scen_axcache();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);
