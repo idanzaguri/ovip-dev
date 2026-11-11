@@ -9,6 +9,7 @@ Checks:
     block of its CHANGELOG, the current version heading, a suggested bump (or
     the cut already made in the range: the heading differs from the synced one)
     (an "Added" subhead means minor, otherwise patch)
+  - per VIP: the VERSION file names the version of the changelog's top heading
   - config switches: members added to verif/<vip>/src/<vip>_agent_config.sv in
     the range that the CHANGELOG never names (the v0.4.0 near-miss)
   - new source files in the range that no package include or filelist pulls in
@@ -113,6 +114,9 @@ def main():
             problems.append(f"{vip}: source changed in {rng} but CHANGELOG Unreleased is empty: {', '.join(src_changed)}")
         if cut and block:
             problems.append(f"{vip}: cut to {version} in this range but Unreleased still has entries: {', '.join(subheads)}")
+        vfile = vdir / "VERSION"
+        if vfile.is_file() and vfile.read_text().strip() != version:
+            problems.append(f"{vip}: VERSION says {vfile.read_text().strip()} but CHANGELOG.md is at {version}")
 
         cfg = vdir / "src" / f"{vip}_agent_config.sv"
         if cfg.is_file():

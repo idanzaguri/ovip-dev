@@ -56,8 +56,10 @@ subhead is a minor, fixes and changes only a patch, untouched VIPs stay) and
 one repo tag, then ask the user to confirm the numbers. Cut the changelogs in
 one `docs:` commit, like `5ca33fb` ("docs: cut ovip_axi 0.4.0, ovip_common
 0.4.0, ..."): move each `Unreleased` block under `## [X.Y.Z] -- YYYY-MM-DD`,
-leave an empty `## [Unreleased]` on top, and explain the bump choices in the
-commit body. No attribution trailers.
+leave an empty `## [Unreleased]` on top, write the new number into the VIP's
+`VERSION` file (one line, `X.Y.Z`; `release_check.py` fails when the two
+differ), and explain the bump choices in the commit body. No attribution
+trailers.
 
 ## Stage 1: local regressions, Questa and Verilator
 
