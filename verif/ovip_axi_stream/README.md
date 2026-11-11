@@ -132,7 +132,7 @@ class my_seq extends ovip_axi_stream_base_master_sequence;
 endclass
 ```
 
-The receiver side is pattern-driven, not item-driven -- `ovip_axi_stream_base_slave_sequence` pulls monitor-captured packets off the slave sequencer's `response_req_port` and exposes a `process_request(req)` hook for tests that want to react (push a new TREADY pattern, log, etc.).
+The receiver side is pattern-driven, not item-driven -- `ovip_axi_stream_base_slave_sequence` pulls monitor-captured packets off the slave sequencer's `response_req_port` and exposes a `process_request(req)` hook for tests that want to react (push a new TREADY pattern, log, etc.). The monitor queues packets for that port only after the first `get()` call on it: a packet that completes before a slave sequence runs is not delivered to it, and with no slave sequence nothing is queued. Start the slave sequence before the traffic it has to see.
 
 The monitor fills `keep_beats`, `strb_beats` and `user_beats` of the packets it publishes only for a signal that is on the interface (`tkeep_en`, `tstrb_en`, `tuser_en`). `ovip_axi_stream_trans::compare()`, which the scoreboard uses, compares each of these queues only when both items filled it. So an expected item may carry a queue for an absent signal, or leave out a queue for a present one. `diff()` follows the same rule.
 

@@ -27,8 +27,14 @@ class ovip_axi_stream_monitor extends uvm_monitor;
 	// Optional UVM blocking-get port the receiver-side slave sequence taps to
 	// fetch newly-monitored "request" packets (TREADY pattern updates, etc.).
 	// Mirrors the ovip_axi convention.
+	//
+	// The monitor queues a copy of a packet for this port only after a reader
+	// has called get() once. A packet that completes before the first get()
+	// is not delivered, so a slave sequence must be running before the
+	// traffic it has to see. With no reader nothing is queued.
 	uvm_blocking_get_imp#(ovip_axi_stream_trans, ovip_axi_stream_monitor) response_req_port;
 	protected ovip_axi_stream_trans pending_rsp_req[$];
+	protected bit has_rsp_req_reader;   // set by the first get()
 
 	// Per-agent prefix on the AXIS_MON message ID. Empty by default; set from
 	// cfg.agent_tag in build_phase.
@@ -476,6 +482,7 @@ endfunction : close_and_publish
 function void ovip_axi_stream_monitor::send_rsp_req(ovip_axi_stream_trans tr);
 	if(cfg.agent_type != OVIP_AXI_STREAM_RECEIVER) return;
 	if(cfg.is_active   != UVM_ACTIVE)              return;
+	if(!has_rsp_req_reader)                        return;
 	begin
 		ovip_axi_stream_trans rsp = ovip_axi_stream_trans::type_id::create("rsp_req");
 		rsp.copy(tr);
@@ -485,6 +492,7 @@ endfunction : send_rsp_req
 
 
 task ovip_axi_stream_monitor::get(output ovip_axi_stream_trans tr);
+	has_rsp_req_reader = 1;
 	forever
 	begin
 		wait(pending_rsp_req.size());

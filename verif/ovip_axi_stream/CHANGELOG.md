@@ -23,6 +23,10 @@ breaks are called out explicitly in their changelog entry.
   reset value out. `put_tready_pattern` reports a warning on such an agent.
   If the transmitter on your link needs TREADY, set `tready_en = 1` on the
   receiver agent.
+- The monitor of an active receiver queues packets for `response_req_port`
+  only after the first `get()` call on it. A slave sequence no longer gets
+  the packets that completed before it started. Start the slave sequence
+  before the traffic it has to see.
 
 ### Fixed -- VIP
 
@@ -55,6 +59,11 @@ breaks are called out explicitly in their changelog entry.
   while the sequence does not. `keep_beats`, `strb_beats` and `user_beats`
   are compared only when both items filled them now, as `ovip_axi` does
   for `resp_beats`, and `diff()` follows the same rule.
+- The monitor of an active receiver copied every packet into the queue
+  behind `response_req_port`, also when no slave sequence read it. Only a
+  reset emptied the queue, so it grew with every received packet (50
+  packets left 50 copies). Nothing is queued until a reader has called
+  `get()`.
 
 ### Added -- testbench
 
@@ -75,6 +84,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_compare_test`: the scoreboard on a link with TKEEP and
   TSTRB absent and TUSER present, and `compare()` and `diff()` called
   directly with a queue that one side did not fill.
+- `ovip_axi_stream_response_req_test`: the queue behind `response_req_port`
+  stays empty with no slave sequence, and a slave sequence gets the
+  packets sent after it started.
 
 ## [0.2.0] -- 2026-10-26
 
