@@ -58,6 +58,11 @@ class ovip_mem extends uvm_component;
 	// Read function
 	extern virtual function word_t read(addr_t addr);
 
+	// Same as read() but skips the alignment and range checks. read_bytestream
+	// calls it after it checked its own byte range, so a word that the valid
+	// ranges cover only in part still gives its valid bytes.
+	extern local function word_t read_aligned(addr_t addr);
+
 	// Function to read a bytestream
 	extern virtual function ovip_bytestream read_bytestream(addr_t addr, int size = WORD_SIZE);
 
@@ -159,6 +164,12 @@ function ovip_mem::word_t ovip_mem::read(addr_t addr);
 endfunction : read
 
 
+function ovip_mem::word_t ovip_mem::read_aligned(addr_t addr);
+	init_mem_line_if_not_exists(addr);
+	return mem[addr];
+endfunction : read_aligned
+
+
 function ovip_bytestream ovip_mem::read_bytestream(addr_t addr, int size = WORD_SIZE);
 	ovip_bytestream rd_data;
 	int byte_offset = addr % WORD_SIZE;
@@ -169,7 +180,7 @@ function ovip_bytestream ovip_mem::read_bytestream(addr_t addr, int size = WORD_
 
 	for (int i = 0; i < num_full_words; i++)
 	begin
-		word_t w = read(addr);
+		word_t w = read_aligned(addr);
 		int start_byte = (i == 0) ? byte_offset : 0;
 		for (int j = start_byte; j < WORD_SIZE && produced < size; j++) begin
 			rd_data.push_back(w[j*8 +: 8]);

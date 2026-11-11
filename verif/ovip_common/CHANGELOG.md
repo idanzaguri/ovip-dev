@@ -8,6 +8,16 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `ovip_mem::read_bytestream` read each word through `read()`, which checks
+  the whole word against the valid ranges. A read of valid bytes in a word
+  that a valid range covers only in part reported `MEM/OUT_OF_RANGE` and
+  returned zeros for that word, while the write of the same bytes worked.
+  The byte range is checked once now, as in `write_bytestream`. It showed
+  with a valid range, an `ovip_mem_space` region or a stripe granule that
+  is not a multiple of the 4-byte word.
+
 ## [0.5.0] -- 2026-10-26
 
 ### Added

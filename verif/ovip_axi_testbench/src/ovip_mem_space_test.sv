@@ -3,7 +3,8 @@
 // maps to a sub (the system address, the offset, packed), an alias, a
 // striped region, accesses that cross a map boundary, the word helpers, the
 // random fill, the compare, the refusal of a hole and of an overlapping
-// region, and the valid ranges every region puts on its sub-memory.
+// region, and the valid ranges every region puts on its sub-memory. Then the
+// corners: a boundary inside a memory word.
 
 // Swallows one message id (an error or a fatal) and counts it.
 class ovip_mem_space_catcher extends uvm_report_catcher;
@@ -32,6 +33,8 @@ class ovip_mem_space_test extends uvm_test;
 	ovip_mem_space shadow, empty;
 	ovip_mem       pstripe[3];      // the partial-stripe case
 	ovip_mem_space pspace;
+	ovip_mem       cmem[8];         // the corner cases
+	ovip_mem_space cspace[4];
 	int checks;
 
 	`uvm_component_utils(ovip_mem_space_test)
@@ -56,6 +59,8 @@ class ovip_mem_space_test extends uvm_test;
 		empty  = ovip_mem_space::type_id::create("empty", this);
 		foreach (pstripe[i]) pstripe[i] = ovip_mem::type_id::create($sformatf("p%0d", i), this);
 		pspace = ovip_mem_space::type_id::create("pspace", this);
+		foreach (cmem[i])   cmem[i]   = ovip_mem::type_id::create($sformatf("cmem%0d", i), this);
+		foreach (cspace[i]) cspace[i] = ovip_mem_space::type_id::create($sformatf("cspace%0d", i), this);
 	endfunction : build_phase
 
 	// A byte that depends on its system address, so a misplaced byte shows.
@@ -241,6 +246,36 @@ class ovip_mem_space_test extends uvm_test;
 			expect_ok(p0.is_valid(0, 3 * 64) && !p0.is_valid(3 * 64, 1), "sub 0 holds chunks 0, 3, 6: 192 bytes");
 			expect_ok(p1.is_valid(0, 2 * 64 + 16) && !p1.is_valid(2 * 64 + 16, 1), "sub 1 holds chunks 1, 4 and the partial 7: 144 bytes");
 			expect_ok(p2.is_valid(0, 2 * 64) && !p2.is_valid(2 * 64, 1), "sub 2 holds chunks 2, 5: 128 bytes");
+		end
+
+		// a boundary inside a memory word: the bytes inside the valid ranges
+		// read back, with no MEM/OUT_OF_RANGE
+		begin
+			ovip_mem_space_catcher catcher = new("inside", "MEM/OUT_OF_RANGE");
+			ovip_bytestream w = '{8'h11, 8'h22}, r;
+			uvm_report_cb::add(null, catcher);
+			cmem[0].add_valid_range('h1002, 2);
+			cmem[0].write_bytestream('h1002, w);
+			r = cmem[0].read_bytestream('h1002, 2);
+			expect_ok(r == w, "a valid range inside one word reads back what was written");
+			begin
+				int stripe[$];
+				ovip_bytestream w16 = pattern('h20000, 16), w21 = pattern('h30000, 21);
+				ovip_mem_space sp = cspace[0];
+				sp.add_region("lo", 'h20000, 6,  sp.add_sub(cmem[1]), 0);
+				sp.add_region("hi", 'h20006, 10, sp.add_sub(cmem[2]), 0);
+				sp.write_bytestream('h20000, w16);
+				r = sp.read_bytestream('h20000, 16);
+				expect_ok(r == w16, "a read across two regions that meet inside a word");
+				sp = cspace[1];
+				stripe.push_back(sp.add_sub(cmem[3])); stripe.push_back(sp.add_sub(cmem[4]));
+				sp.add_striped_region("s6", 'h30000, 21, stripe, 6);
+				sp.write_bytestream('h30000, w21);
+				r = sp.read_bytestream('h30000, 21);
+				expect_ok(r == w21, "a stripe of 6-byte chunks reads back");
+			end
+			uvm_report_cb::delete(null, catcher);
+			expect_ok(catcher.caught == 0, "no MEM/OUT_OF_RANGE on bytes inside the valid ranges");
 		end
 
 		`uvm_info("MEM_SPACE_TEST", $sformatf("%0d checks", checks), UVM_LOW)
