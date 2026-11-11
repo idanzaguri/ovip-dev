@@ -26,6 +26,9 @@ class ovip_axi_stream_agent_config extends uvm_object;
 	// ARESETn) are always live. Receiver-only agents naturally ignore the
 	// transmitter-driven enables for everything except TREADY-pattern
 	// generation.
+	// tready_en = 0: no TREADY on the interface. The transmitter and the
+	// monitor take it as HIGH (spec section 3.1.1), so every cycle with TVALID
+	// HIGH is a transfer, and the receiver does not drive the wire.
 	bit tready_en = 1; // recommended present even if the receiver never back-pressures
 	bit tstrb_en  = 0;
 	bit tkeep_en  = 0;

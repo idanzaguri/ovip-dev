@@ -7,3 +7,4 @@ ovip_axi_stream_mid_test_reset_gap_test
 ovip_axi_stream_interleave_test
 ovip_axi_stream_continuous_packets_test
 ovip_axi_stream_byte_qual_default_test
+ovip_axi_stream_no_tready_test

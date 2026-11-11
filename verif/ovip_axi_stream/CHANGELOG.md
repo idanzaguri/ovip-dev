@@ -18,6 +18,11 @@ breaks are called out explicitly in their changelog entry.
   must not interleave packets, set `continuous_packets = 1` on the agent.
   A monitor subclass that used the protected `current_tr` uses `open_tr`
   now, the open packets by `{TID, TDEST}`.
+- A receiver agent with `tready_en = 0` does not drive TREADY at all. Its
+  driver played the TREADY pattern on the wire before, and only left the
+  reset value out. `put_tready_pattern` reports a warning on such an agent.
+  If the transmitter on your link needs TREADY, set `tready_en = 1` on the
+  receiver agent.
 
 ### Fixed -- VIP
 
@@ -35,6 +40,13 @@ breaks are called out explicitly in their changelog entry.
   combination and the monitor reported `AXIS_MON/BYTE_QUAL`. The driver
   now drives TSTRB equal to the TKEEP of that beat (spec section 3.1.2),
   the default `get_data_bytes()` already used.
+- With `tready_en = 0` the master driver still waited for the TREADY wire
+  to be 1 and the monitor sampled a transfer only when it was 1, so a link
+  without TREADY hung with TVALID HIGH unless the wire was tied HIGH. The
+  master driver and the monitor take an absent TREADY as HIGH now (spec
+  section 3.1.1): every cycle with TVALID HIGH is a transfer, and the
+  monitor's stability and wake-up checks, which watch a waiting beat, do
+  not run.
 
 ### Added -- testbench
 
@@ -49,6 +61,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_byte_qual_default_test`: the TKEEP and TSTRB the master
   driver drives for items with `keep_beats` only, with no qualifier queue
   and with both queues.
+- `ovip_axi_stream_no_tready_test`: `tready_en = 0` on both agents and
+  nothing driving the wire. The packets go out one beat per cycle and the
+  scoreboard matches them.
 
 ## [0.2.0] -- 2026-10-26
 

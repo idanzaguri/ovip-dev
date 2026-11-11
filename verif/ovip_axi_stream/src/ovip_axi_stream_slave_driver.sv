@@ -7,6 +7,8 @@
 // cycle, alternating the TREADY level. New patterns are delivered through
 // `tready_pattern_mb` (set by the slave sequence or directly via
 // put_tready_pattern); a put preempts whatever pattern is currently running.
+// With cfg.tready_en = 0 the interface has no TREADY: the driver does not
+// drive the wire and plays no pattern.
 class ovip_axi_stream_slave_driver extends uvm_component;
 
 	virtual ovip_axi_stream_agent_if vif;
@@ -48,6 +50,10 @@ endfunction : build_phase
 
 
 task ovip_axi_stream_slave_driver::run_phase(uvm_phase phase);
+	// Without TREADY on the interface (spec section 3.1.1) the receiver has no
+	// signal to drive.
+	if(!cfg.tready_en) return;
+
 	drive_reset_values();
 	@(vif.slave_cb iff vif.slave_cb.aresetn);
 
@@ -123,6 +129,11 @@ endtask : play_pattern
 
 function void ovip_axi_stream_slave_driver::put_tready_pattern(int unsigned cycles[$], bit loop = 0);
 	ovip_axi_stream_ready_pattern_t pat;
+	if(!cfg.tready_en)
+	begin
+		`uvm_warning({MESSAGE_TAG, "AXIS_DRV/TREADY_PATTERN"}, "put_tready_pattern has no effect: with tready_en=0 the receiver does not drive TREADY.")
+		return;
+	end
 	pat.cycles = cycles;
 	pat.loop   = loop;
 	void'(tready_pattern_mb.try_put(pat));

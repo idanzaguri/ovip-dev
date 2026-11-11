@@ -248,7 +248,9 @@ endfunction : check_payload_xz
 
 
 // Spec section 2.2: once TVALID is asserted, it must stay HIGH and the
-// payload must not change until the handshake (TREADY == 1) occurs.
+// payload must not change until the handshake (TREADY == 1) occurs. Without
+// TREADY on the interface every beat is a transfer in its first cycle, so
+// there is nothing to check.
 task ovip_axi_stream_monitor::stability_check();
 	logic [`OVIP_AXI_STREAM_MAX_DATA_WIDTH-1:0] snap_tdata;
 	logic [`OVIP_AXI_STREAM_MAX_STRB_WIDTH-1:0] snap_tstrb;
@@ -258,6 +260,7 @@ task ovip_axi_stream_monitor::stability_check();
 	logic [`OVIP_AXI_STREAM_MAX_USER_WIDTH-1:0] snap_tuser;
 	logic snap_tlast;
 
+	if(!cfg.tready_en) return;
 	forever
 	begin
 		@(vif.monitor_cb iff vif.monitor_cb.tvalid == 1'b1 && vif.monitor_cb.tready == 1'b0);
@@ -300,9 +303,11 @@ endtask : stability_check
 
 
 // Spec section 2.3: once TWAKEUP and TVALID are both HIGH in the same cycle,
-// TWAKEUP must remain HIGH until TREADY is asserted.
+// TWAKEUP must remain HIGH until TREADY is asserted. Without TREADY on the
+// interface it counts as HIGH in that same cycle, so there is nothing to
+// check.
 task ovip_axi_stream_monitor::wakeup_check();
-	if(!cfg.twakeup_en) return;
+	if(!cfg.twakeup_en || !cfg.tready_en) return;
 	forever
 	begin
 		@(vif.monitor_cb iff vif.monitor_cb.twakeup == 1'b1 && vif.monitor_cb.tvalid == 1'b1);
@@ -329,7 +334,9 @@ task ovip_axi_stream_monitor::bus_monitor();
 
 	forever
 	begin
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.tvalid && vif.monitor_cb.tready);
+		// A transfer. Without TREADY on the interface it counts as HIGH (spec
+		// section 3.1.1): every cycle with TVALID HIGH is a transfer.
+		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.tvalid && (!cfg.tready_en || vif.monitor_cb.tready));
 
 		// The stream of this transfer, and its open packet.
 		tid   = cfg.tid_en   ? (vif.monitor_cb.tid   & ID_MASK)   : '0;

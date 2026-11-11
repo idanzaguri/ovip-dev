@@ -124,8 +124,10 @@ task ovip_axi_stream_master_driver::drive_packet(ovip_axi_stream_trans tr);
 	for(int ii = 0; ii <= last; ii++)
 	begin
 		drive_beat(tr, ii, (ii == last));
-		// Wait for the receiver to handshake this beat.
-		@(vif.master_cb iff vif.master_cb.tready == 1'b1);
+		// Wait for the receiver to handshake this beat. Without TREADY on the
+		// interface it counts as HIGH (spec section 3.1.1): the beat takes one
+		// cycle.
+		@(vif.master_cb iff (!cfg.tready_en || vif.master_cb.tready == 1'b1));
 		drive_reset_values();
 
 		// Inter-beat gap (skipped after the last beat -- that's

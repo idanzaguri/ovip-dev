@@ -59,7 +59,7 @@ The minimal runnable example is [`examples/ovip_axi_stream/01_loopback/`](../../
 
 ## Signal model
 
-The interface (`ovip_axi_stream_agent_if`) carries the full superset of AXI4-Stream + AXI5-Stream signals at the MAX widths above. Each agent's runtime config selects which signals are *live* -- the per-signal `*_en` flags drive the monitor's checks and the transmitter's drive logic. Unused signals stay at zero on the wire and aren't checked. Within a live signal the monitor looks at the configured width only (`tdata_width`, `tid_width`, `tdest_width`, `tuser_bits_per_byte`), so a DUT port wired to the low bits of a wire may leave the upper bits undriven.
+The interface (`ovip_axi_stream_agent_if`) carries the full superset of AXI4-Stream + AXI5-Stream signals at the MAX widths above. Each agent's runtime config selects which signals are *live* -- the per-signal `*_en` flags drive the monitor's checks and the transmitter's drive logic. Unused signals stay at zero on the wire and aren't checked (an unused TREADY is not driven at all, see [TREADY patterns](#tready-patterns)). Within a live signal the monitor looks at the configured width only (`tdata_width`, `tid_width`, `tdest_width`, `tuser_bits_per_byte`), so a DUT port wired to the low bits of a wire may leave the upper bits undriven.
 
 Three clocking blocks:
 
@@ -109,6 +109,8 @@ Three delivery routes (same model as the ovip_axi ready patterns):
 3. **Direct helper** -- call `slave_agent.slave_drv.put_tready_pattern(cycles, loop)` from a test/sequence at any time.
 
 All three routes feed the same per-channel mailbox; pushing a new pattern preempts the one currently running and restarts driving from its first element.
+
+With `tready_en = 0` the interface has no TREADY. The transmitter driver and the monitor take it as HIGH (spec section 3.1.1), so every cycle with TVALID HIGH is a transfer. The receiver driver does not drive the wire and plays no pattern, and `put_tready_pattern` only reports a warning.
 
 ## Writing sequences
 
