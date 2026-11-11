@@ -1,6 +1,6 @@
 # OVIP AXI-Stream
 
-UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **AXI5-Stream** (ARM IHI 0051B). One transmitter agent and one receiver agent on a single point-to-point channel; the monitor performs X/Z and signal-stability checks plus the AXI-Stream-specific protocol checks (TKEEP/TSTRB reserved combination, TID/TDEST stability within a packet, TVALID-during-reset, exit-from-reset rule, AXI5 wake-up hold). Apache-2.0 licensed; same simulator portability story as the rest of the OVIP family.
+UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **AXI5-Stream** (ARM IHI 0051B). One transmitter agent and one receiver agent on a single point-to-point channel; the monitor performs X/Z and signal-stability checks plus the AXI-Stream-specific protocol checks (TKEEP/TSTRB reserved combination, no interleaved packets with `continuous_packets`, TVALID-during-reset, exit-from-reset rule, AXI5 wake-up hold). Apache-2.0 licensed; same simulator portability story as the rest of the OVIP family.
 
 ### At a glance
 
@@ -10,7 +10,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | Optional signals | TREADY, TDATA, TSTRB, TKEEP, TLAST, TID, TDEST, TUSER, TWAKEUP (AXI5) |
 | TDATA width | 1 B - 128 B (override `OVIP_AXI_STREAM_MAX_DATA_WIDTH` for wider) |
 | Byte qualifiers | TKEEP + TSTRB decoded per spec section 2.5.3; reserved combo flagged |
-| Packet boundaries | TLAST, with packet-scope TID/TDEST stability enforced |
+| Packet boundaries | TLAST. The monitor keeps one open packet per TID and TDEST pair, so interleaved streams (spec section 2.7) come out as separate packets |
 | TUSER | Per-byte (`tuser_bits_per_byte * tdata_width`), spec section 2.9 indexing |
 | AXI5 wake-up | TWAKEUP with the "hold until TREADY" rule enforced by the monitor |
 | AXI5 parity | Property declared (`Check_Type = Odd_Parity_Byte_All`); the `*chk` signals are wired through and reserved -- enforcement ships in a follow-up |
@@ -84,9 +84,11 @@ When `TSTRB` is absent on the interface, the spec defines `TSTRB ≡ TKEEP` (eve
 
 ## Packet boundaries (TLAST)
 
-A packet is a run of transfers between two consecutive `TLAST` assertions (or a single transfer if `TLAST` is asserted on every beat). The monitor accumulates beats into one `ovip_axi_stream_trans` and publishes the packet on its analysis port when `TLAST` is sampled. If `TLAST` is not enabled, each transfer is treated as a one-beat packet.
+A packet is a run of transfers of one stream between two consecutive `TLAST` assertions of that stream (or a single transfer if `TLAST` is asserted on every beat). The monitor accumulates beats into one `ovip_axi_stream_trans` and publishes the packet on its analysis port when `TLAST` is sampled. If `TLAST` is not enabled, each transfer is treated as a one-beat packet.
 
-Per spec section 2.6, **TID and TDEST must not change within a packet**. The monitor takes the first beat's TID/TDEST as the packet's scope values and raises `AXIS_MON/PKT_SCOPE` on any subsequent beat that disagrees.
+A stream is a TID and TDEST pair, and streams may interleave transfer by transfer (spec sections 2.7 and 4.1). The monitor keeps one open packet per TID and TDEST pair (one for the channel when neither `tid_en` nor `tdest_en` is set). A transfer with another TID or TDEST while `TLAST` is LOW belongs to another stream and goes into the open packet of that stream. It is an error, `AXIS_MON/PKT_SCOPE`, only when `cfg.continuous_packets` is 1 (spec section 3.3). A reset drops every open packet.
+
+The transmitter driver sends one item as one packet, its beats in a row. It does not interleave streams.
 
 ## TREADY patterns
 

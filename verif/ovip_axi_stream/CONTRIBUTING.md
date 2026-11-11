@@ -50,8 +50,9 @@ The following are open and welcome as contributions:
   add a regression test exercising both happy-path parity and a flipped-bit
   failure case (the latter absorbed via expected_errors).
 - **Continuous-packets profile runtime enforcement.** The config flag is
-  honored at `check_config` time; add the monitor checks that flag null
-  bytes within a packet and disallow interleaving when the property is set.
+  honored at `check_config` time, and the monitor reports interleaved
+  packets (`AXIS_MON/PKT_SCOPE`); add the monitor check that flags null
+  bytes within a packet when the property is set.
 - **Functional coverage groups** on TID/TDEST distribution, TLAST cadence,
   null/position byte frequency, TREADY back-pressure profiles, etc.
 - **UVM transaction recording** (`accept_tr` / `begin_tr` / `end_tr`) so

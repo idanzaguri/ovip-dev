@@ -9,6 +9,38 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Changed -- VIP
+
+- The monitor reports `AXIS_MON/PKT_SCOPE` only when `continuous_packets`
+  is 1 (spec section 3.3): for a transfer whose TID or TDEST differs from
+  the transfer before it, when that one had TLAST LOW. Without the flag
+  such a transfer belongs to another stream and is no error. If your link
+  must not interleave packets, set `continuous_packets = 1` on the agent.
+  A monitor subclass that used the protected `current_tr` uses `open_tr`
+  now, the open packets by `{TID, TDEST}`.
+
+### Fixed -- VIP
+
+- The monitor kept one open packet for the whole channel. Interleaved
+  streams, which the spec permits transfer by transfer (sections 2.7 and
+  4.1), gave a false `AXIS_MON/PKT_SCOPE` and packets with the beats of
+  two streams mixed: TID 1, TID 2, TID 1 with TLAST, TID 2 with TLAST came
+  out as a three-beat packet and a one-beat packet. The monitor keeps one
+  open packet per TID and TDEST pair now (one for the channel when neither
+  `tid_en` nor `tdest_en` is set), and a reset drops them all. The master
+  driver still sends one item as one packet: it does not interleave.
+
+### Added -- testbench
+
+- `ovip_axi_stream_interleave_test`: streams interleaved transfer by
+  transfer, by TID and by TDEST, each collected as its own packet and
+  matched by the scoreboard, and a reset with two packets open. The
+  transmitter agent is passive and the test drives the transfers through
+  `master_cb` (`wire_transfer` in the base test).
+- `ovip_axi_stream_continuous_packets_test`: with `continuous_packets = 1`,
+  packets in a row give no error and interleaved packets give
+  `AXIS_MON/PKT_SCOPE`.
+
 ## [0.2.0] -- 2026-10-26
 
 ### Changed -- VIP

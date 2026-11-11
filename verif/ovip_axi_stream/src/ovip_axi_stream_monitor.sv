@@ -2,16 +2,18 @@
 `define OVIP_AXI_STREAM_MONITOR__SV
 
 // AXI-Stream channel monitor. Samples every transfer, accumulates beats into
-// an in-progress packet (closed when TLAST is sampled or, with TLAST disabled,
-// after every single transfer), publishes completed packets on
-// `analysis_port`, and runs the protocol checks inline:
+// the open packet of the transfer's stream, one per TID and TDEST pair
+// (closed when TLAST is sampled or, with TLAST disabled, after every single
+// transfer), publishes completed packets on `analysis_port`, and runs the
+// protocol checks inline:
 //   - XZ on TVALID/TREADY at every clock; XZ on payload while TVALID HIGH
 //   - TVALID and payload must stay stable from the cycle TVALID is asserted
 //     until the handshake fires (TVALID && TREADY)
 //   - TVALID must be LOW while ARESETn is asserted; first TVALID after reset
 //     deassertion can be no earlier than the second rising ACLK edge
 //   - TKEEP = 0 with TSTRB = 1 is the reserved byte-qualifier combination
-//   - TID and TDEST must not change within a packet
+//   - with cfg.continuous_packets: TID and TDEST must not change after a
+//     transfer with TLAST LOW (packets must not interleave)
 //   - AXI5: TWAKEUP, once asserted with TVALID, must stay HIGH until TREADY
 //   - AXI5: per-byte odd parity on every signal when parity_en is set
 class ovip_axi_stream_monitor extends uvm_monitor;
@@ -32,8 +34,17 @@ class ovip_axi_stream_monitor extends uvm_monitor;
 	// cfg.agent_tag in build_phase.
 	string MESSAGE_TAG;
 
-	// Current in-progress packet, kept across handshakes until TLAST.
-	protected ovip_axi_stream_trans current_tr;
+	// The open packets, one per stream, each kept across handshakes until its
+	// TLAST. A stream is a TID and TDEST pair (spec section 2.7), and streams
+	// may interleave transfer by transfer, so the key is {TID, TDEST} on the
+	// live bits. A signal that is not enabled counts as 0: with neither TID
+	// nor TDEST the channel has one open packet.
+	typedef bit [`OVIP_AXI_STREAM_MAX_ID_WIDTH + `OVIP_AXI_STREAM_MAX_DEST_WIDTH - 1 : 0] stream_key_t;
+	protected ovip_axi_stream_trans open_tr[stream_key_t];
+
+	// The packet of the previous transfer while it is open (its TLAST was
+	// LOW), else null. For the cfg.continuous_packets check.
+	protected ovip_axi_stream_trans prev_tr;
 
 	// The live bits of each payload signal, from cfg at the start of
 	// run_phase (the ovip_axi convention). The wires are MAX-width. An OVIP
@@ -149,8 +160,9 @@ endtask : run_phase
 task ovip_axi_stream_monitor::rst_monitor();
 	@(vif.monitor_cb iff vif.monitor_cb.aresetn == 1'b0);
 	`uvm_info({MESSAGE_TAG, "AXIS_MON"}, "reset asserted", UVM_LOW)
-	// Drop any half-collected packet so it doesn't survive the reset.
-	current_tr = null;
+	// Drop every open packet so none survives the reset.
+	open_tr.delete();
+	prev_tr = null;
 	pending_rsp_req.delete();
 endtask : rst_monitor
 
@@ -304,35 +316,52 @@ task ovip_axi_stream_monitor::wakeup_check();
 endtask : wakeup_check
 
 
-// The main per-beat collector. Opens a new packet on the first handshake,
-// appends each subsequent beat's payload, checks byte qualifiers + packet-
-// scope stability per beat, and closes/publishes the packet on TLAST (or on
-// every beat when TLAST is not present, treating each transfer as one packet).
+// The main per-beat collector. Opens a new packet on the first handshake of a
+// stream, appends each subsequent beat of that stream, checks byte qualifiers
+// + packet-scope stability per beat, and closes/publishes the packet on TLAST
+// (or on every beat when TLAST is not present, treating each transfer as one
+// packet).
 task ovip_axi_stream_monitor::bus_monitor();
+	ovip_axi_stream_trans  tr;
+	ovip_axi_stream_id_t   tid;
+	ovip_axi_stream_dest_t tdest;
+	stream_key_t           key;
+
 	forever
 	begin
 		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.tvalid && vif.monitor_cb.tready);
 
-		if(current_tr == null)
+		// The stream of this transfer, and its open packet.
+		tid   = cfg.tid_en   ? (vif.monitor_cb.tid   & ID_MASK)   : '0;
+		tdest = cfg.tdest_en ? (vif.monitor_cb.tdest & DEST_MASK) : '0;
+		key   = {tid, tdest};
+
+		if(open_tr.exists(key))
+			tr = open_tr[key];
+		else
 		begin
-			current_tr = ovip_axi_stream_trans::type_id::create("axis_tr");
-			current_tr.bus_width           = cfg.tdata_width;
-			current_tr.tuser_bits_per_byte = cfg.tuser_bits_per_byte;
-			current_tr.tvalid_assert_time  = $time; // best-effort -- exact assert time tracked by stability_check
-			current_tr.first_beat_time     = $time;
-			analysis_port_cont.write(current_tr);
+			tr = ovip_axi_stream_trans::type_id::create("axis_tr");
+			tr.bus_width           = cfg.tdata_width;
+			tr.tuser_bits_per_byte = cfg.tuser_bits_per_byte;
+			tr.tvalid_assert_time  = $time; // best-effort -- exact assert time tracked by stability_check
+			tr.first_beat_time     = $time;
+			open_tr[key] = tr;
+			analysis_port_cont.write(tr);
 		end
 
-		sample_beat_into(current_tr);
-		check_byte_qualifiers(current_tr);
-		check_packet_scope_stability(current_tr);
+		sample_beat_into(tr);
+		check_byte_qualifiers(tr);
+		check_packet_scope_stability(tr);
 
 		if(is_packet_done())
 		begin
-			current_tr.last_beat_time = $time;
-			close_and_publish(current_tr);
-			current_tr = null;
+			tr.last_beat_time = $time;
+			close_and_publish(tr);
+			open_tr.delete(key);
+			prev_tr = null;
 		end
+		else
+			prev_tr = tr;
 	end
 endtask : bus_monitor
 
@@ -396,23 +425,25 @@ function void ovip_axi_stream_monitor::check_byte_qualifiers(ovip_axi_stream_tra
 endfunction : check_byte_qualifiers
 
 
-// Spec section 2.6: within a packet, all transfers must share the same TID
-// and TDEST. We saved the first beat's values into the trans; compare on
-// every subsequent beat.
+// Spec section 3.3: with Continuous_Packets, packets must not interleave, so
+// TID and TDEST must not change in the transfer after one with TLAST LOW.
+// `tr` is the packet of the current transfer. Without continuous_packets such
+// a transfer is legal: it belongs to another stream (spec section 2.7).
 function void ovip_axi_stream_monitor::check_packet_scope_stability(ovip_axi_stream_trans tr);
-	if(tr.burst_index <= 1) return; // first beat is the reference
-	if(cfg.tid_en   && tr.id   !== (vif.monitor_cb.tid & ID_MASK))
+	if(!cfg.continuous_packets) return;
+	if(prev_tr == null || prev_tr == tr) return;
+	if(cfg.tid_en && prev_tr.id != tr.id)
 	begin
 		`uvm_error({MESSAGE_TAG, "AXIS_MON/PKT_SCOPE"},
-			$sformatf("TID changed mid-packet (was 0x%0h, now 0x%0h). Packets must keep TID stable until TLAST (spec section 2.6).",
-				tr.id, vif.monitor_cb.tid & ID_MASK))
+			$sformatf("TID changed while TLAST was LOW (was 0x%0h, now 0x%0h). With continuous_packets, packets must not interleave (spec section 3.3).",
+				prev_tr.id, tr.id))
 		tr.monitor_error = 1;
 	end
-	if(cfg.tdest_en && tr.dest !== (vif.monitor_cb.tdest & DEST_MASK))
+	if(cfg.tdest_en && prev_tr.dest != tr.dest)
 	begin
 		`uvm_error({MESSAGE_TAG, "AXIS_MON/PKT_SCOPE"},
-			$sformatf("TDEST changed mid-packet (was 0x%0h, now 0x%0h). Packets must keep TDEST stable until TLAST (spec section 2.6).",
-				tr.dest, vif.monitor_cb.tdest & DEST_MASK))
+			$sformatf("TDEST changed while TLAST was LOW (was 0x%0h, now 0x%0h). With continuous_packets, packets must not interleave (spec section 3.3).",
+				prev_tr.dest, tr.dest))
 		tr.monitor_error = 1;
 	end
 endfunction : check_packet_scope_stability

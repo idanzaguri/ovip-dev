@@ -9,6 +9,10 @@
 //     register expected errors via custom_report_server.expected_errors
 //   - reports every expected error that never fired as a UVM_ERROR at
 //     final_phase
+//   - with the transmitter agent passive, the test is the transmitter: it
+//     drives the wires through master_cb with wire_idle() and
+//     wire_transfer(), for traffic the master driver cannot produce
+//     (interleaved streams, protocol violations)
 class ovip_axi_stream_base_test extends uvm_test;
 	ovip_axi_stream_expected_errors_report_server custom_report_server;
 
@@ -78,6 +82,61 @@ class ovip_axi_stream_base_test extends uvm_test;
 		@(posedge tx_agent.mon.vif.aresetn);
 		phase.drop_objection(this);
 	endtask
+
+	// A passive transmitter agent has no driver, so TVALID is LOW from time 0
+	// here, as the master driver has it.
+	task run_phase(uvm_phase phase);
+		super.run_phase(phase);
+		if(is_tx_active == UVM_PASSIVE) wire_idle();
+	endtask
+
+	// TVALID LOW and the payload at 0, the idle values of the master driver.
+	function void wire_idle();
+		tx_vif.master_cb.tvalid  <= 1'b0;
+		tx_vif.master_cb.tdata   <= '0;
+		tx_vif.master_cb.tstrb   <= '0;
+		tx_vif.master_cb.tkeep   <= '0;
+		tx_vif.master_cb.tlast   <= 1'b0;
+		tx_vif.master_cb.tid     <= '0;
+		tx_vif.master_cb.tdest   <= '0;
+		tx_vif.master_cb.tuser   <= '0;
+		tx_vif.master_cb.twakeup <= 1'b0;
+	endfunction
+
+	// One transfer: TVALID HIGH with these values until the handshake, then
+	// the idle values. Call it from a thread that is aligned to master_cb
+	// (after @(tx_vif.master_cb) or after another wire_transfer). Transfers
+	// called in a row are back to back. `data` is 4-state, so a test can put
+	// X on a byte lane.
+	task wire_transfer(ovip_axi_stream_id_t tid, ovip_axi_stream_dest_t tdest,
+	                   logic [$bits(ovip_axi_stream_data_t)-1:0] data, bit last,
+	                   ovip_axi_stream_keep_t keep = 4'hF, ovip_axi_stream_strb_t strb = 4'hF);
+		tx_vif.master_cb.tvalid <= 1'b1;
+		tx_vif.master_cb.tdata  <= data;
+		tx_vif.master_cb.tkeep  <= keep;
+		tx_vif.master_cb.tstrb  <= strb;
+		tx_vif.master_cb.tlast  <= last;
+		tx_vif.master_cb.tid    <= tid;
+		tx_vif.master_cb.tdest  <= tdest;
+		@(tx_vif.master_cb iff tx_vif.master_cb.tready === 1'b1);
+		wire_idle();
+	endtask
+
+	// The packet the receiver's monitor publishes for beats that
+	// wire_transfer drove with its default TKEEP and TSTRB: the expected side
+	// for a scoreboard.
+	function ovip_axi_stream_trans wire_packet(ovip_axi_stream_id_t tid, ovip_axi_stream_dest_t tdest, ovip_axi_stream_data_t beats[$]);
+		ovip_axi_stream_trans tr = ovip_axi_stream_trans::type_id::create("wire_packet");
+		tr.id         = tid;
+		tr.dest       = tdest;
+		tr.data_beats = beats;
+		foreach(beats[ii])
+		begin
+			if(rx_cfg.tkeep_en) tr.keep_beats.push_back(4'hF);
+			if(rx_cfg.tstrb_en) tr.strb_beats.push_back(4'hF);
+		end
+		return tr;
+	endfunction
 
 	function void final_phase(uvm_phase phase);
 		super.final_phase(phase);
