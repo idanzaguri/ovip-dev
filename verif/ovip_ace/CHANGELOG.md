@@ -23,6 +23,13 @@ breaks are called out explicitly in their changelog entry.
   bare `randomize()` could return a snoop item, which the master driver put
   on AR or AW as an AXI transaction. A sequence that wants a snoop item
   writes `direction == OVIP_ACE_SNOOP` in its `with` block.
+- The example `examples/ovip_ace/01_coherent_loopback` checks its own
+  results. It never compared read data before, and its reads ran while the
+  writes were still waiting for their responses: they returned the init
+  pattern of the memory. The sequence waits for the write responses before
+  it reads and reports a `uvm_error` if a read does not return the written
+  data, and the test reports a `uvm_error` if the master's monitor does not
+  report exactly one snoop.
 
 ### Fixed
 

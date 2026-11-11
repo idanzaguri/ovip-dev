@@ -109,8 +109,9 @@ The AXI-side width defines (`OVIP_AXI_MAX_DATA_WIDTH`, etc.) apply as usual.
 
 [`examples/ovip_ace/01_coherent_loopback/`](../../examples/ovip_ace/01_coherent_loopback/)
 brings up a master + interconnect/slave ACE agent, runs coherent writes and
-reads, and attempts a snoop injection. `make` to run it. (See the banner above
-for what is and is not verified.)
+reads, and injects one snoop. It checks that each read returns the written
+data and that the master's monitor reports the snoop. `make` to run it. (See
+the banner above for what is and is not verified.)
 
 ## Spec coverage (as written, unverified)
 
