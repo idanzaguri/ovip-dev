@@ -30,13 +30,16 @@ endclass : ovip_apb_agent
 
 
 function void ovip_apb_agent::build_phase(uvm_phase phase);
+	super.build_phase(phase);
 	if(cfg == null)
 		if(!uvm_config_db#(ovip_apb_agent_config)::get(this, "", "cfg", cfg))
 			`uvm_fatal("MISSING_CFG", $sformatf("Missing config object - %s.cfg", get_full_name()))
 	void'(cfg.check_config());
 
+	// cfg.is_active alone says whether the agent is active, for the agent
+	// and for its monitor. It replaces an is_active that the config DB gave
+	// the agent in super.build_phase.
 	is_active = cfg.is_active;
-	super.build_phase(phase);
 
 	// Push cfg down to children so each build_phase finds it.
 	uvm_config_db#(ovip_apb_agent_config)::set(this, "mon", "cfg", cfg);

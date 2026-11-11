@@ -1,14 +1,25 @@
 `ifndef OVIP_APB_AGENT_CONFIG_TEST__SV
 `define OVIP_APB_AGENT_CONFIG_TEST__SV
 
-// ovip_apb_agent_config as a uvm_object. No traffic.
+// ovip_apb_agent_config as a uvm_object, and as the source of an agent's
+// active state. No traffic.
 //   - A clone carries every field: the test gives each field of a config a
 //     value that is not its default, clones it, and compares field by field.
+//   - cfg.is_active decides alone whether an agent is active. The cfg of
+//     the completer says UVM_PASSIVE while the config DB gives the agent
+//     is_active = UVM_ACTIVE: the agent must be passive, with no driver and
+//     no sequencer, like its monitor, which reads the cfg.
 class ovip_apb_agent_config_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_agent_config_test)
 
 	function new(string name = "ovip_apb_agent_config_test", uvm_component parent);
 		super.new(name, parent);
+		is_comp_active = UVM_PASSIVE;
+	endfunction
+
+	function void build_phase(uvm_phase phase);
+		uvm_config_db#(uvm_active_passive_enum)::set(this, "comp_agent", "is_active", UVM_ACTIVE);
+		super.build_phase(phase);
 	endfunction
 
 	// The names of the fields that differ between `a` and `b`.
@@ -73,6 +84,11 @@ class ovip_apb_agent_config_test extends ovip_apb_base_test;
 			`uvm_error("CFG_TEST", $sformatf("a clone of the config differs from it in %0d field(s): %p", names.size(), names))
 		else
 			`uvm_info("CFG_TEST", "a clone of the config has the 18 fields of the original", UVM_LOW)
+
+		if(comp_agent.get_is_active() != UVM_PASSIVE || comp_agent.slave_drv != null || comp_agent.slave_sqr != null || comp_agent.mon.response_req_port != null)
+			`uvm_error("CFG_TEST", $sformatf("the completer's cfg.is_active is %s, but the agent has get_is_active() = %s, slave_drv %s, slave_sqr %s, and its monitor a response_req_port that is %s",
+				comp_cfg.is_active.name(), comp_agent.get_is_active().name(), comp_agent.slave_drv == null ? "null" : "built",
+				comp_agent.slave_sqr == null ? "null" : "built", comp_agent.mon.response_req_port == null ? "null" : "built"))
 
 		phase.drop_objection(this);
 	endtask

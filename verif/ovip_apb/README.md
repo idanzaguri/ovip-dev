@@ -72,6 +72,9 @@ req_agent.cfg = req_cfg;
 // ... and the same with OVIP_APB_COMPLETER for the completer side.
 ```
 
+`cfg.is_active` alone decides whether an agent is active. An `is_active`
+given to the agent through the UVM config DB is not used.
+
 A requester with `req_cfg.randomize_idle_payload = 1` drives random PADDR,
 PWRITE, PWDATA, PSTRB and PPROT while PSEL is LOW, at reset and after every
 transfer. APB gives them a meaning only while PSEL is HIGH, so a completer

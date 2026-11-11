@@ -53,6 +53,11 @@ breaks are called out explicitly in their changelog entry.
   `%t` of the testbench and the time in UVM's messages changed to three
   decimals. The log lines look as before. A testbench that relied on that
   format calls `$timeformat(-9, 3, "ns", 0)` itself.
+- `cfg.is_active` alone decides whether an agent is active. The agent
+  took an `is_active` from the UVM config DB over it, while its monitor
+  read the cfg. With the two different, a completer ended at build in
+  "Cannot connect to null port handle". Set `cfg.is_active`: an
+  `is_active` in the config DB is no longer used.
 
 ### Fixed -- VIP
 
@@ -184,7 +189,9 @@ breaks are called out explicitly in their changelog entry.
   clock cycle. Neither monitor may publish that SETUP on
   `analysis_port_cont`, and the traffic after the release is checked.
 - `ovip_apb_agent_config_test`: a config with each of its 18 fields away
-  from its default is cloned, and the clone compared field by field.
+  from its default is cloned, and the clone compared field by field. The
+  completer's cfg says passive and the config DB says active: the agent
+  must be passive, with no driver and no sequencer.
 
 ## [0.3.0] -- 2026-10-26
 
