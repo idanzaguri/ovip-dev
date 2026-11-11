@@ -40,6 +40,27 @@ The filelist relies on the `OVIP_ROOT` environment variable; nothing else needs 
 
 For a minimal end-to-end example you can run as-is, see [`examples/ovip_axi/01_minimal_loopback/`](../../examples/ovip_axi/01_minimal_loopback/).
 
+## Agent Configuration
+
+Every agent takes an `ovip_axi_agent_config` object (`cfg`). The sections
+below describe most of its fields where they apply: the signal widths under
+[Signal-Width Limits](#signal-width-limits), the alignment and randomization
+switches under [Byte-Lane Alignment](#byte-lane-alignment), then the ready
+patterns, the scheduler depths and the transaction log. Three fields select
+what the agent speaks:
+
+| `cfg` field | Default | Meaning |
+|---|---|---|
+| `protocol_type` | `OVIP_PROTOCOL_AXI3` | `OVIP_PROTOCOL_AXI3`, `OVIP_PROTOCOL_AXI4` or `OVIP_PROTOCOL_AXI4_LITE`. On AXI3 the master drives WID, the monitor pairs every W beat with its write by WID, and W-channel interleaving is allowed. On AXI4 there is no WID: the W bursts are paired with the AWs in order. On AXI4-Lite every transaction is one beat of the bus width, and the agent does not drive or sample AxLEN, AxSIZE, AxBURST, WLAST and RLAST. |
+| `interface_type` | `OVIP_AXI_FULL_INTERFACE` | `OVIP_AXI_READ_ONLY_INTERFACE` has the AR and R channels only, `OVIP_AXI_WRITE_ONLY_INTERFACE` the AW, W and B channels only. The drivers and the monitor run only the channels the interface has, and the master driver refuses an item of the other direction. |
+| `len_width` | `8` | The number of AxLEN bits the agent uses, 8 at most. The master driver refuses an item whose `len` needs more bits, the monitor samples and X/Z-checks these bits only, and `ovip_axi_bytestream_sequence` cuts its bursts to at most 2^`len_width` beats. |
+
+Set `protocol_type` on every agent. The default is AXI3, so an agent that is
+left at the default beside an AXI4 master looks for the ID of every W beat on
+WID, which that master does not drive. A write with a non-zero AWID then
+never completes: the monitor ends the run with `AXI_MON/TIMEOUT`, or reports
+`AXI_MON/INCOMPLETE_WR_TRANS` when the test ends first.
+
 ## Compile-Time Defines
 
 All defines below are passed to the simulator at compile time via `+define+NAME=VALUE` (or just `+define+NAME` for flag-style switches). The VIP supplies sensible defaults in `src/ovip_axi_defines.sv` (guarded by `` `ifndef ``), so you only need to set a define when you want to override it.
@@ -258,6 +279,7 @@ When out-of-order / interleaving depth is greater than 1, a driver can have seve
 | Field | Meaning |
 |---|---|
 | `wr_out_of_order_depth` / `rd_out_of_order_depth` | How many outstanding transactions deep the scheduler may look (the reorder window). `1` = strictly in-order. |
+| `wr_resp_out_of_order_depth` | The same window for the write responses: how many writes that wait for their BRESP the slave's scheduler may look at. `1` = the responses come in the order in which the writes finished their data. A BRESP from deeper than this is `AXI_MON/BRESP_OOO`. |
 | `wr_interleave_depth` / `rd_interleave_depth` | How many distinct IDs may have their data beats interleaved concurrently. `1` = no interleaving. |
 | `wr_scheduling_alg` / `rd_scheduling_alg` | Which ready transaction to pick each cycle (see below). |
 
@@ -432,6 +454,24 @@ is beat i's RRESP, and `resp` is the worst of them (DECERR over SLVERR over
 EXOKAY over OKAY). So a burst whose middle beat answered SLVERR has
 `resp == OVIP_AXI_RESP_SLVERR` and the beat named in `resp_beats`. A write
 has `resp` only, the BRESP. The monitor's items carry the same fields.
+
+#### Items the driver refuses
+
+Before it drives an item, the master driver checks it (`check_trans_validity`):
+`id`, `addr`, `len`, `awuser`, `wuser` and the write data against the
+configured widths, `size` against the bus width, the AXI4-Lite rules (`len`
+is 0, `size` is the bus width), the number of `data_beats` and `strb_beats`
+of a write (`len`+1 or more) and of its `data_delay` entries (no more than
+the data beats), and the direction against `cfg.interface_type`. Each problem
+is a `TR_CHK` UVM_WARNING, and an item with a problem ends the run with
+UVM_FATAL. These are the checks the driver needs to drive the item. The
+protocol checks are the monitor's.
+
+`tr.trust_me_i_am_an_engineer = 1` (default `0`) keeps the warnings and skips
+the UVM_FATAL: the driver drives the item as it is. Use it for a test that
+sends an illegal transaction on purpose. The slave driver checks the items of
+a slave sequence the same way, with the same bit: `id`, `buser`, `ruser` and
+the read data against the widths, and the number of read data beats.
 
 #### A reset while items are in flight
 

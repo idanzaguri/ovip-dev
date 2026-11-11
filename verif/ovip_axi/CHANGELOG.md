@@ -204,6 +204,13 @@ breaks are called out explicitly in their changelog entry.
   beats. Every randomized read ended in UVM_FATAL, because the constraints
   of `ovip_axi_trans` give one `data_delay` entry per beat. The check
   applies to writes only now.
+- README: `protocol_type`, `interface_type`, `len_width`,
+  `wr_resp_out_of_order_depth` and `trust_me_i_am_an_engineer` were in no
+  document. The new section "Agent Configuration" has the first three, the
+  scheduler table has the fourth, and "Items the driver refuses" has the
+  fifth. `protocol_type` defaults to AXI3, and the config class now writes
+  that default out. Set it on every agent: an agent left at the default
+  beside an AXI4 master never completes a write with a non-zero AWID.
 
 ### Added -- testbench
 

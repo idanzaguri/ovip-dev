@@ -10,7 +10,7 @@ class ovip_axi_agent_config extends uvm_object;
 	// multiple agents can be told apart (empty = no prefix). UVM's hierarchical
 	// component name is shown on every report regardless of this.
 	string agent_tag = "";
-	ovip_axi_protocol_t protocol_type;
+	ovip_axi_protocol_t protocol_type = OVIP_PROTOCOL_AXI3;
 	ovip_axi_interface_t interface_type;
 
 	// signals width
