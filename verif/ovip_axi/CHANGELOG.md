@@ -229,6 +229,16 @@ breaks are called out explicitly in their changelog entry.
   is compared when its expected item arrives. `check_phase` reports what is
   left on either side. The compare is in the new protected function
   `compare_pair()`. README: a new section "Scoreboard".
+- README "Randomization Limits" showed
+  `tr.randomize() with { addr inside {...}; len < 4; }`, and the 0.1.0
+  notes call `ovip_axi_trans` constrained-random ready. Such an item is
+  not legal for an agent. The constraints of the item do not know the
+  agent's widths, its bus width, its protocol or the 4KB rule, and the
+  master driver ends the run on most of what comes out. The new part
+  "What `randomize()` leaves to you" lists what to constrain: `id`, the
+  user fields, `addr` and the data inside the widths, `size`, `len`, the
+  4KB page, the strobes and `data_start_event`. Its example is an item
+  that the driver takes. No constraint was added to the item.
 - README: `protocol_type`, `interface_type`, `len_width`,
   `wr_resp_out_of_order_depth` and `trust_me_i_am_an_engineer` were in no
   document. The new section "Agent Configuration" has the first three, the

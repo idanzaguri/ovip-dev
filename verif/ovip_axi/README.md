@@ -99,10 +99,10 @@ Soft upper bounds applied to the **delay** fields of `ovip_axi_trans` so a bare 
 | `OVIP_AXI_TRANS_NEXT_ADDR_DELAY_MAX` | `30` | `delay_until_next_addr` (master-side pacing between consecutive address phases). |
 | `OVIP_AXI_TRANS_NEXT_DATA_DELAY_MAX` | `30` | `delay_until_next_data` (master-side pacing between consecutive data phases). |
 
-`len`, `size`, and `addr` are intentionally **not** capped -- users normally pin them to their test's needs anyway. Override per call:
+`len`, `size`, and `addr` are intentionally **not** capped: users pin them to their test's needs anyway, and [What `randomize()` leaves to you](#what-randomize-leaves-to-you) lists everything an item needs before an agent takes it. Override a delay bound per call:
 
 ```systemverilog
-tr.randomize() with { addr inside {[32'h1000_0000 : 32'h1000_0FFF]}; len < 4; };
+tr.randomize() with { delay_until_next_addr inside {[40 : 60]}; };
 ```
 
 or globally:
@@ -110,6 +110,68 @@ or globally:
 ```
 +define+OVIP_AXI_TRANS_RD_DATA_DELAY_MAX=100 +define+OVIP_AXI_TRANS_WR_RESP_DELAY_MAX=5
 ```
+
+#### What `randomize()` leaves to you
+
+An `ovip_axi_trans` does not know the agent it will be sent to. Its
+constraints hold what is true on every agent: no reserved burst type, a FIXED
+burst of 16 beats at most, a WRAP burst of 2, 4, 8 or 16 beats at an aligned
+address, one data beat and one strobe beat per transfer of a write and none
+on a read, and no negative delay. The widths of the agent, its bus width, its
+protocol and the 4KB rule are not in them. So a bare `tr.randomize()` almost
+always gives an item that the master driver refuses. Constrain these yourself,
+in the `with` clause or by setting the field after the call:
+
+- `id`: inside `cfg.wr_id_width` for a write, `cfg.rd_id_width` for a read.
+- `awuser`, `wuser`, `aruser`: inside their `cfg.*user_width`, so 0 when the
+  width is 0.
+- `addr`: inside `cfg.addr_width`.
+- `data_beats[i]`: inside the bus, `cfg.bus_width` bytes.
+- `size`: not above the bus width, and exactly the bus width on AXI4-Lite.
+- `len`: 15 at most on AXI3, 0 on AXI4-Lite.
+- An INCR burst: inside one 4KB page.
+- `strb_beats[i]`: legal strobes. With `auto_byte_lanes_alignment` that is
+  one bit per byte the beat carries, from bit 0 (see
+  [Byte-Lane Alignment](#byte-lane-alignment)).
+- `data_start_event`: the event you mean. A bare call picks one of the three,
+  and `OVIP_AXI_DATA_START_EV_ADDR_SAMPLED` makes WVALID wait for AWREADY (see
+  [Address & Data Channels Timing Dependency](#address--data-channels-timing-dependency)).
+
+The master driver ends the run with UVM_FATAL on an item that breaks one of
+the first six, `aruser` excepted, which it does not check (see
+[Items the driver refuses](#items-the-driver-refuses)). The monitor reports a
+burst across 4KB and a strobe outside the beat's bytes
+(`AXI_MON/INVALID_WSTRB`), and the base slave sequence then answers SLVERR.
+`axlock`, `axcache`, `axprot`, `axqos` and `axregion` come out with any value,
+and the agent drives each only when its `cfg.*_en` bit is set.
+
+An example for an AXI4 agent with an 8B bus, 32 address bits, 4 ID bits, no
+user signals and `auto_byte_lanes_alignment`:
+
+```systemverilog
+ok = tr.randomize() with {
+    tr_type == OVIP_AXI_WRITE_TRANS;                     // or OVIP_AXI_READ_TRANS
+    addr inside {[32'h1000_0000 : 32'h1000_0FFF]};       // inside addr_width
+    id < 16;                                             // inside wr_id_width and rd_id_width
+    awuser == 0; wuser == 0; aruser == 0;                // the user widths are 0
+    size <= OVIP_AXI_SIZE_8B;                            // not above the 8B bus
+    burst == OVIP_AXI_BURST_INCR;
+    len < 16;                                            // 16 transfers fit AXI3 too
+    (addr & 12'hFFF) + ((len + 1) << size) <= 13'h1000;  // the burst stays inside 4KB
+    data_start_event == OVIP_AXI_DATA_START_EV_ADDR_DRIVEN;
+};
+// data and strobes at bit 0, on the bytes the beat carries
+foreach(tr.data_beats[i])
+begin
+    int bytes = (i == 0) ? (1 << tr.size) - (tr.addr % (1 << tr.size)) : (1 << tr.size);
+    tr.data_beats[i] &= (ovip_axi_data_t'(1) << (bytes * 8)) - 1;
+    tr.strb_beats[i] &= (ovip_axi_strb_t'(1) << bytes) - 1;
+end
+```
+
+On Verilator keep `tr_type` in the `with` clause, as the example has it. With
+Verilator 5.053 and the yices solver, a call that left the direction free
+gave a write with no data beats and a read with one.
 
 ### Notes on Wide Buses (Out of Spec)
 
