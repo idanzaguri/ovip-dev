@@ -16,8 +16,11 @@
 //   6. The sequence as a child sequence: a parent starts it with
 //      call_pre_post = 0, as `uvm_do and `uvm_send start a child, so UVM
 //      does not call its pre_body(). A write and a read back of its bytes.
-// ovip_axi_bytestream_lite_test runs 1, 2, 5 and 6 on AXI4-Lite, where every
-// burst must be one beat of the bus width whatever the caller asked for.
+//   7. A stream of no bytes, a write with empty data and a read of size 0,
+//      at an aligned and at an unaligned address: the sequence returns with
+//      no burst sent.
+// ovip_axi_bytestream_lite_test runs 1, 2, 5, 6 and 7 on AXI4-Lite, where
+// every burst must be one beat of the bus width whatever the caller asked for.
 
 // A slave sequence that logs the strobed bytes of every FIXED beat per
 // address before it writes the memory: what a data register would receive.
@@ -333,6 +336,24 @@ class ovip_axi_bytestream_test extends ovip_axi_base_test;
 		expect_ok(rd.data == data, $sformatf("%s read: data\n  expected %s\n  got      %s", what, bs2string(data), bs2string(rd.data)));
 	endtask : child_round
 
+	// 7: a stream of no bytes sends no burst, in either direction
+	task empty_round(ovip_axi_addr_t addr, ovip_axi_burst_t burst);
+		ovip_axi_bytestream_sequence rd = ovip_axi_bytestream_sequence::type_id::create("empty_rd");
+		ovip_axi_bytestream_sequence wr = ovip_axi_bytestream_sequence::type_id::create("empty_wr");
+		string what = $sformatf("%s stream of no bytes at 0x%0x", burst.name(), addr);
+
+		rd.tr_type = OVIP_AXI_READ_TRANS;
+		rd.burst = burst; rd.addr = addr; rd.read_size = 0;
+		rd.start(master_agent.sqr);
+		expect_ok(rd.trans.size() == 0 && rd.data.size() == 0 && rd.all_okay(),
+			$sformatf("%s, read: %0d burst(s) sent, %0d byte(s) came back", what, rd.trans.size(), rd.data.size()));
+
+		wr.tr_type = OVIP_AXI_WRITE_TRANS;
+		wr.burst = burst; wr.addr = addr;
+		wr.start(master_agent.sqr);
+		expect_ok(wr.trans.size() == 0 && wr.all_okay(), $sformatf("%s, write: %0d burst(s) sent", what, wr.trans.size()));
+	endtask : empty_round
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -346,6 +367,13 @@ class ovip_axi_bytestream_test extends ovip_axi_base_test;
 		end
 		for(int r = 0; r < 3; r++) concurrent_round(r);
 		for(int r = 0; r < 2; r++) child_round(r);
+		empty_round('h2000, OVIP_AXI_BURST_INCR);
+		empty_round('h2003, OVIP_AXI_BURST_INCR);
+		if(!lite)
+		begin
+			empty_round('h2000, OVIP_AXI_BURST_FIXED);
+			empty_round('h2003, OVIP_AXI_BURST_FIXED);
+		end
 		#100ns;
 		`uvm_info("BYTESTREAM", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
 		phase.drop_objection(this);

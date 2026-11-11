@@ -177,6 +177,8 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 	virtual function void split_addr_range_to_axi_chunks();
 		axi_addr.delete();
 		axi_len.delete();
+		// a stream of no bytes makes no burst
+		if(((tr_type == OVIP_AXI_WRITE_TRANS) ? data.size() : read_size) <= 0) return;
 		if(burst == OVIP_AXI_BURST_FIXED) split_fixed();
 		else                              split_incr();
 	endfunction : split_addr_range_to_axi_chunks

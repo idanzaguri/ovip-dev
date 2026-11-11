@@ -233,6 +233,10 @@ breaks are called out explicitly in their changelog entry.
   mask, so more bursts than `2^rd_id_width` ended in UVM_FATAL at the first
   ID that does not fit. It masks the ID with `rd_id_width` now, as
   `ovip_axi_simple_wr_bursts_seq` does with `wr_id_width`.
+- `ovip_axi_bytestream_sequence` sent one burst for a stream of no bytes.
+  A read with `read_size` 0 read one beat at address 0, and a write with
+  empty `data` ended in UVM_FATAL (a burst with no data beats). Such a
+  stream sends no burst now, and the sequence returns at once.
 - README "Byte-Lane Alignment": with `auto_byte_lanes_alignment = 1` the
   user fills `strb_beats[i]` at bit 0, one bit per byte the beat carries,
   and the driver shifts it to the lane. The text said that the strobes are
@@ -326,7 +330,7 @@ breaks are called out explicitly in their changelog entry.
   still runs 1000 rounds.
 - `ovip_axi_bytestream_test` and `ovip_axi_bytestream_lite_test`: a round
   that runs the sequence as the child of another sequence, started with
-  `call_pre_post = 0`.
+  `call_pre_post = 0`, and a round with streams of no bytes.
 - `ovip_axi_mid_test_reset_inflight_test` and
   `ovip_axi_mid_test_reset_async_valid_test` set
   `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. Their bursts of 65

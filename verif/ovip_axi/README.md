@@ -625,7 +625,8 @@ under one `id`, so the driver pipelines them and the responses stay in order.
 On a write `strb` holds one bit per byte (all on by default); a byte with its
 strobe off is not written. On an AXI3 port every burst has at most 16 beats.
 On an AXI4-Lite port every burst is one beat of the bus width whatever `size`
-and `max_len` say. WRAP is refused.
+and `max_len` say. WRAP is refused. A stream of no bytes (empty `data` on a
+write, `read_size` 0 on a read) sends no burst.
 
 The sequence also runs as a child sequence, started with `uvm_send` or with
 `start(sequencer, parent, -1, 0)`: `body()` takes its settings from the
