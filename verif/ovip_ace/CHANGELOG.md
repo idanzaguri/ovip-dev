@@ -55,6 +55,13 @@ breaks are called out explicitly in their changelog entry.
   response and the CD beats at the same time now, and neither waits for the
   handshake of the other. Against the VIP slave driver the handshakes fall
   on the same clock edges as before, and CDVALID rises one cycle earlier.
+- A snoop given to `ovip_ace_slave_driver::push_snoop()` could vanish when
+  the master held ACREADY HIGH: ACVALID never rose, nothing was reported,
+  and the driver then waited for a CR response forever, so no later snoop
+  went out either. It happened when `push_snoop()` was called between clock
+  edges or from a thread woken by `@(posedge aclk)`. `snoop_request_driver`
+  waits for the clock edge before it drives AC now. ACVALID rises one clock
+  later than before for a snoop that was pushed on a clock edge.
 
 ## [0.1.2] -- 2026-10-26
 

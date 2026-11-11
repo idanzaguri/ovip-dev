@@ -129,6 +129,11 @@ task ovip_ace_slave_driver::snoop_request_driver();
 	begin
 		snoop_request_mb.get(snoop_tr);
 
+		// push_snoop() can come at any time. Align to the clock edge, so that
+		// ACVALID is on the wire for a whole cycle before the wait for
+		// ACREADY looks at it, also when the master holds ACREADY HIGH.
+		@(vif.slave_cb);
+
 		// Drive AC -- D3.6.2 stability rule: ACADDR/ACSNOOP/ACPROT must be
 		// stable from ACVALID HIGH until ACREADY. Same shape as AXI's
 		// AR/AW driving.
