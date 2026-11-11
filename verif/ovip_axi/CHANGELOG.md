@@ -31,6 +31,10 @@ breaks are called out explicitly in their changelog entry.
   are now "BVALID is high for ID ..., and no write with this ID ..." and
   "RVALID is high for ID ..., and no read with this ID ...". A bench that
   matches the old texts has to match the new ones.
+- The README says that the monitor expects the AW handshake before the
+  write response on AXI3 too, which is stricter than AXI3 requires (spec
+  A3.3.2), and the `AXI_MON/BRESP` message says it on an AXI3 agent. The
+  check itself is as it was.
 - The X/Z check and the stability check of the monitor skip the data bytes
   that AXI leaves undefined: a WDATA byte whose WSTRB bit is low, and an
   RDATA byte lane that the read beat does not use. Both checks covered the
@@ -96,7 +100,7 @@ breaks are called out explicitly in their changelog entry.
   own drivers do not reach. Every expected error names its monitor by the
   tag in the message ID. It also changes an undefined and a defined byte of
   a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
-  at 1.
+  at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
 
 ### Changed -- testbench
 

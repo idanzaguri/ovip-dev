@@ -921,8 +921,11 @@ task ovip_axi_monitor::bresp_phase_monitor();
 		if(!transfer_checked)
 		begin
 			transfer_checked = 1;
+			// The AW handshake is expected on AXI3 too, where the spec does not
+			// require it (spec A3.3.2): the message says so there.
 			if(!write_is_done)
-				`uvm_error({MESSAGE_TAG, "AXI_MON/BRESP"}, $sformatf("BVALID is high for ID 0x%0x, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge (spec A3.3.1).", id))
+				`uvm_error({MESSAGE_TAG, "AXI_MON/BRESP"}, $sformatf("BVALID is high for ID 0x%0x, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge (spec A3.3.1).%s", id,
+					(cfg.protocol_type == OVIP_PROTOCOL_AXI3) ? " The monitor expects the AW handshake before BVALID on AXI3 too, which is stricter than AXI3 requires." : ""))
 		end
 
 		if(vif.monitor_cb.bready !== 1'b1) continue;

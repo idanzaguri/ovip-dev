@@ -305,6 +305,8 @@ Beside the X/Z check and the stability check, the monitor tests the traffic agai
 
 A slave may assert BVALID only after the AW handshake and the last W handshake of the write, and RVALID only after the AR handshake of the read (spec A3.3.1). The monitor tests this on the first clock edge where BVALID or RVALID is high: the handshakes must be on an earlier edge. A VALID that is high too early is reported as `AXI_MON/BRESP` or `AXI_MON/RDATA`, also when its own handshake comes late enough. A response or a read beat that is accepted with no such write or read behind it is dropped.
 
+The monitor expects the AW handshake before the write response on AXI3 too. AXI3 itself does not require it: a slave that takes all the write data and gives the response before it takes the address is legal AXI3 (spec A3.3.2), and it is not legal AXI4. So on AXI3 this check is stricter than the spec, and the error message says so.
+
 ## Transaction Logging
 
 Each agent can write a human-readable log of every completed transaction to a

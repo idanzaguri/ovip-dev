@@ -448,3 +448,55 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 	endtask : main_phase
 
 endclass : ovip_axi_monitor_checks_test
+
+
+// The scenarios that need AXI3: WID is on the bus, so the W beats of several
+// writes are told apart by their ID.
+class ovip_axi3_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
+
+	`uvm_component_utils(ovip_axi3_monitor_checks_test)
+
+	function new(string name = "ovip_axi3_monitor_checks_test", uvm_component parent);
+		super.new(name, parent);
+	endfunction : new
+
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI3;
+		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI3;
+	endfunction : build_phase
+
+	// All the data of a write and its response before its address. AXI3
+	// permits it. The monitor expects the AW handshake first, as on AXI4,
+	// and its message says that this is stricter than AXI3. The response
+	// is dropped, and a second one after the AW ends the write.
+	task scen_response_before_address();
+		expect_error("AXI_MON/BRESP\\] BVALID is high for ID 0x2, and no write with this ID had its AW and its last W beat accepted on an earlier clock edge.*stricter than AXI3 requires");
+		w(2, 'h1, 'hFF, 1);
+		b(2);
+		aw(2, 'h100);
+		b(2);
+		scenario_end("response before the address");
+	endtask : scen_response_before_address
+
+	// What is left on the bus when the test ends: the data of a write with
+	// no address. The monitors report it in report_phase, with the tag of
+	// their agent. This is the last scenario of the test.
+	task scen_incomplete_at_end();
+		w(3, 'h33, 'hFF, 1);
+		cyc(4);
+		expect_error("AXI_MON/INCOMPLETE_WR_TRANS\\] Transactions did not complete\\(missing address phase\\) before the test was terminated");
+	endtask : scen_incomplete_at_end
+
+	task main_phase(uvm_phase phase);
+		super.main_phase(phase);
+		phase.raise_objection(this);
+		cyc(10); // past the reset of tb.sv
+
+		scen_response_before_address();
+		scen_incomplete_at_end();
+
+		phase.drop_objection(this);
+	endtask : main_phase
+
+endclass : ovip_axi3_monitor_checks_test
