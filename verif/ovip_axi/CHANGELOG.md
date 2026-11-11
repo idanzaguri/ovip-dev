@@ -233,6 +233,13 @@ breaks are called out explicitly in their changelog entry.
   mask, so more bursts than `2^rd_id_width` ended in UVM_FATAL at the first
   ID that does not fit. It masks the ID with `rd_id_width` now, as
   `ovip_axi_simple_wr_bursts_seq` does with `wr_id_width`.
+- README "Byte-Lane Alignment": with `auto_byte_lanes_alignment = 1` the
+  user fills `strb_beats[i]` at bit 0, one bit per byte the beat carries,
+  and the driver shifts it to the lane. The text said that the strobes are
+  derived from `size` and the address, and the table called
+  `strb_beats[0]` "don't care (VIP computes)". The driver never computed or
+  masked them: a write with no `strb_beats` is UVM_FATAL, and one with all
+  bits set drives WSTRB outside the transfer.
 - README "Randomization Limits" showed
   `tr.randomize() with { addr inside {...}; len < 4; }`, and the 0.1.0
   notes call `ovip_axi_trans` constrained-random ready. Such an item is
@@ -266,7 +273,9 @@ breaks are called out explicitly in their changelog entry.
   short beats and the bytes in the memory. Then six reads through
   `ovip_axi_simple_rd_bursts_seq` on agents with 2 read ID bits.
 - `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
-  entry per beat complete with the bytes of the memory.
+  entry per beat complete with the bytes of the memory. The example of the
+  README section "Byte-Lane Alignment" gives the WDATA and WSTRB that the
+  section shows.
 - `ovip_axi_mid_test_reset_dropped_items_test`: a sequence with twelve
   items in every stage of the master driver gets each one back once at a
   reset, eleven of them with `dropped_by_reset`. It then runs traffic

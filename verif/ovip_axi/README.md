@@ -231,7 +231,7 @@ In AXI, when a beat is narrower than the bus or the burst starts at an unaligned
 
 `cfg.auto_byte_lanes_alignment` (default `1`) decides who places the data on the correct lane:
 
-- **`= 1` (default, recommended):** the user fills `tr.data_beats[i]` (and `tr.strb_beats[i]` for writes) **at bit 0**, as if the bus were lane-0-aligned. The driver shifts each beat into the correct byte lane before driving; the monitor shifts back when sampling, so the value the user sees in `tr.data_beats[i]` is always the natural, lane-0-aligned content. Strobes are derived from `tr.size` and the address -- the user does not have to compute `wstrb` manually.
+- **`= 1` (default, recommended):** the user fills `tr.data_beats[i]` (and `tr.strb_beats[i]` for writes) **at bit 0**, as if the bus were lane-0-aligned. The driver shifts each beat into the correct byte lane before driving; the monitor shifts back when sampling, so the value the user sees in `tr.data_beats[i]` is always the natural, lane-0-aligned content. The strobes follow the same rule: the user fills `tr.strb_beats[i]` at bit 0, one bit per byte the beat carries, and the driver shifts it to the lane. The driver does not compute the strobes and does not mask them: a write needs one `strb_beats` entry per beat, and a bit above the bytes of the beat goes out on a lane outside the transfer (`AXI_MON/INVALID_WSTRB`).
 - **`= 0`:** the VIP drives `tr.data_beats[i]` straight onto `wdata`. The user is responsible for placing each beat in the right byte lane *and* setting `tr.strb_beats[i]` accordingly. Use this when your test fully controls the wire-level picture (e.g. checking that the VIP reacts correctly to a deliberately misaligned beat).
 
 ### Example
@@ -241,11 +241,11 @@ In AXI, when a beat is narrower than the bus or the burst starts at an unaligned
 | | `auto_byte_lanes_alignment = 1` | `auto_byte_lanes_alignment = 0` |
 |---|---|---|
 | `tr.data_beats[0]` (user fills) | `64'h00000000000000A0` | `64'h0000A00000000000` |
-| `tr.strb_beats[0]` (user fills) | *don't care* (VIP computes) | `8'b0010_0000` |
+| `tr.strb_beats[0]` (user fills) | `8'b0000_0001` | `8'b0010_0000` |
 | `wdata` on the wire (beat 0) | `64'h0000A00000000000` | `64'h0000A00000000000` |
 | `wstrb` on the wire (beat 0) | `8'b0010_0000` | `8'b0010_0000` |
 
-The wire picture is identical -- only who shifts the data differs.
+The wire picture is identical. Only who shifts the data and the strobes differs. `ovip_axi_master_item_test` sends the left column and checks the wire.
 
 ### Burst-type coverage
 

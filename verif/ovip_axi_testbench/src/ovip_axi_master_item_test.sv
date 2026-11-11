@@ -8,6 +8,13 @@
 // driver must take a read whose data_delay is longer than its data_beats.
 // The test builds such reads by hand and checks that each completes with
 // the bytes of the memory.
+//
+// Data and strobes at bit 0. With auto_byte_lanes_alignment the sequence
+// fills data_beats[i] and strb_beats[i] at bit 0 and the driver shifts both
+// to the byte lane of the beat. The test sends the example of the README
+// section "Byte-Lane Alignment" (8B bus, INCR, address 0x5, 1B beats, 4
+// beats of 0xA0 to 0xA3, one strobe bit each) and checks WDATA and WSTRB of
+// every beat on the wire, and the bytes in the memory.
 
 // Sends the items it was given, then waits for all of them.
 class ovip_axi_master_item_seq extends ovip_axi_base_master_sequence;
@@ -85,11 +92,58 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 			check_read_data(seq.items[ii], {"a read with data_delay entries, ", seq.items[ii].get_name()});
 	endtask : read_with_data_delay
 
+	task readme_alignment_example();
+		ovip_axi_master_item_seq seq = ovip_axi_master_item_seq::type_id::create("seq");
+		ovip_axi_trans tr = ovip_axi_trans::type_id::create("wr_1b_beats");
+		ovip_axi_data_t bus_data[$];
+		ovip_axi_strb_t bus_strb[$];
+		ovip_bytestream in_mem;
+
+		tr.tr_type = OVIP_AXI_WRITE_TRANS;
+		tr.burst   = OVIP_AXI_BURST_INCR;
+		tr.size    = OVIP_AXI_SIZE_1B;
+		tr.addr    = 'h5;
+		tr.len     = 3;
+		for(int ii = 0; ii < 4; ii++)
+		begin
+			tr.data_beats.push_back('hA0 + ii);
+			tr.strb_beats.push_back(8'b0000_0001);
+		end
+		seq.items.push_back(tr);
+
+		fork : w_watch
+			forever
+			begin
+				@(master_vif.monitor_cb iff master_vif.monitor_cb.wvalid && master_vif.monitor_cb.wready);
+				bus_data.push_back(master_vif.monitor_cb.wdata);
+				bus_strb.push_back(master_vif.monitor_cb.wstrb);
+			end
+		join_none
+		seq.start(master_agent.sqr);
+		repeat(2) @(master_vif.monitor_cb);   // the slave sequence writes the memory on BRESP
+		disable w_watch;
+
+		expect_ok(bus_data.size() == 4, $sformatf("the README example: %0d W beats on the bus", bus_data.size()));
+		foreach(bus_data[ii])
+		begin
+			int lane = (5 + ii) % 8;   // the byte lane of address 0x5 + ii on the 8B bus
+			expect_ok(bus_data[ii] == (ovip_axi_data_t'('hA0 + ii) << (lane * 8)),
+				$sformatf("the README example: beat %0d has wdata 0x%0x, its byte belongs on lane %0d", ii, bus_data[ii], lane));
+			expect_ok(bus_strb[ii] == (ovip_axi_strb_t'(1) << lane),
+				$sformatf("the README example: beat %0d has wstrb %0b, its byte is on lane %0d", ii, bus_strb[ii], lane));
+		end
+		in_mem = mem.read_bytestream('h5, 4);
+		foreach(in_mem[ii])
+			expect_ok((in_mem[ii] & 8'hFF) == 'hA0 + ii,
+				$sformatf("the README example: the memory holds 0x%02x at 0x%0x", in_mem[ii], 'h5 + ii));
+	endtask : readme_alignment_example
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
 
 		read_with_data_delay();
+		readme_alignment_example();
 
 		#100ns;
 		`uvm_info("MASTER_ITEM", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
