@@ -159,6 +159,10 @@ breaks are called out explicitly in their changelog entry.
 - `push_snoop()` on an ACE-Lite agent queued the snoop forever with no
   message: the profile has no snoop channels and no thread takes it. It
   reports `ACE_SLAVE_DRV/SNOOP` as a `uvm_error` now and drops the snoop.
+- `ovip_ace_base_master_sequence::make_write()` with an empty data queue
+  returned an item with `len` 255: the size minus one wrapped in the 8-bit
+  field. It reports `ACE_SEQ/MAKE_WRITE` as a `uvm_error` now and builds the
+  item with `len` 0.
 
 ## [0.1.2] -- 2026-10-26
 
