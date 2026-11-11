@@ -638,6 +638,85 @@ class ovip_axi3_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("response before the address");
 	endtask : scen_response_before_address
 
+	// AXI3 write data order (spec A5.3.3): the first W beat of each write
+	// comes in the order of the AW handshakes. The beats after the first may
+	// interleave, and a first W beat may come before its own AW.
+	task scen_write_data_order();
+		master_cfg.wr_interleave_depth = 2;
+		slave_cfg.wr_interleave_depth  = 2;
+
+		// legal: two writes interleaved, the first beats in AW order
+		aw(1, 'h100, 1);
+		aw(2, 'h200, 1);
+		w(1, 'h10, 'hFF, 0);
+		w(2, 'h20, 'hFF, 0);
+		w(1, 'h11, 'hFF, 1);
+		w(2, 'h21, 'hFF, 1);
+		b(1);
+		b(2);
+		// legal: the first beat of write 1 before its AW, then write 2 after it
+		w(1, 'h10, 'hFF, 0);
+		aw(1, 'h100, 1);
+		aw(2, 'h200);
+		w(1, 'h11, 'hFF, 1);
+		w(2, 'h20, 'hFF, 1);
+		b(1);
+		b(2);
+		// legal: the data of two writes, interleaved, before both AWs
+		w(1, 'h10, 'hFF, 0);
+		w(2, 'h20, 'hFF, 1);
+		w(1, 'h11, 'hFF, 1);
+		aw(1, 'h100, 1);
+		aw(2, 'h200);
+		b(1);
+		b(2);
+		scenario_end("write data order, legal");
+
+		// the first W beat of write 2 before the first W beat of write 1,
+		// whose AW came first
+		expect_error("AXI_MON/WDATA_OOO\\] The first W beat of the write with ID 0x2 came before the first W beat of 1 write\\(s\\) whose AW came earlier");
+		aw(1, 'h100);
+		aw(2, 'h200);
+		w(2, 'h20, 'hFF, 1);
+		w(1, 'h10, 'hFF, 1);
+		b(2);
+		b(1);
+		scenario_end("write data order, first W beat ahead of an older AW");
+
+		// the same with the AW of write 2 still to come
+		expect_error("AXI_MON/WDATA_OOO\\] The first W beat of the write with ID 0x2 came before the first W beat of 1 write\\(s\\) whose AW came earlier");
+		aw(1, 'h100);
+		w(2, 'h20, 'hFF, 1);
+		aw(2, 'h200);
+		w(1, 'h10, 'hFF, 1);
+		b(2);
+		b(1);
+		scenario_end("write data order, first W beat with no AW ahead of an older AW");
+
+		// two writes with the data first, and their AWs in the other order
+		expect_error("AXI_MON/WDATA_OOO\\] The AW of the write with ID 0x2 came before the AW of 1 write\\(s\\) whose first W beat came earlier");
+		w(1, 'h10, 'hFF, 1);
+		w(2, 'h20, 'hFF, 1);
+		aw(2, 'h200);
+		aw(1, 'h100);
+		b(2);
+		b(1);
+		scenario_end("write data order, AWs in another order than the first W beats");
+
+		// the data of write 2 first, then the AW of write 1, which has no data yet
+		expect_error("AXI_MON/WDATA_OOO\\] The AW of the write with ID 0x1 came before the AW of 1 write\\(s\\) whose first W beat came earlier");
+		w(2, 'h20, 'hFF, 1);
+		aw(1, 'h100);
+		aw(2, 'h200);
+		w(1, 'h10, 'hFF, 1);
+		b(2);
+		b(1);
+		scenario_end("write data order, AW ahead of an older first W beat");
+
+		master_cfg.wr_interleave_depth = 1;
+		slave_cfg.wr_interleave_depth  = 1;
+	endtask : scen_write_data_order
+
 	// The reserved AxCACHE values of AXI4 are not checked on AXI3: a write
 	// and a read with AxCACHE 0b0100 are clean.
 	task scen_axcache();
@@ -669,6 +748,7 @@ class ovip_axi3_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 
 		scen_response_before_address();
 		scen_axcache();
+		scen_write_data_order();
 		scen_incomplete_at_end();
 
 		phase.drop_objection(this);

@@ -52,6 +52,14 @@ class ovip_axi_agent_config extends uvm_object;
 	ovip_axi_scheduling_algorithm_t wr_scheduling_alg;
 	ovip_axi_scheduling_algorithm_t rd_scheduling_alg;
 
+	// Master only, AXI3 only. On AXI3 the first W beat of each write follows
+	// the AW order (spec A5.3.3), and the master starts the data of its
+	// writes in that order. When set, the master may start the data of a
+	// later AW first, inside its window of wr_out_of_order_depth writes. That
+	// traffic is illegal: the bit is there to inject the error, and a monitor
+	// reports it as AXI_MON/WDATA_OOO. Off by default.
+	bit allow_wdata_out_of_aw_order = 0;
+
 	int num_outstanding_transactions    = 0;
 	int num_outstanding_wr_transactions = 0;
 	int num_outstanding_rd_transactions = 0;

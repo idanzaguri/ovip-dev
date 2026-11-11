@@ -31,6 +31,24 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- VIP
 
+- AXI3 write data order follows spec A5.3.3: the first W beat of each write
+  comes in the order of the AW handshakes.
+  - The W scheduler of a master starts the data of a write only when every
+    write before it in its queue has started. With `wr_out_of_order_depth`
+    above 1 it could start the data of a later AW first, which AXI3
+    forbids. The beats of the writes that have started still interleave,
+    up to `wr_interleave_depth`. The new `cfg.allow_wdata_out_of_aw_order`
+    (master only, AXI3 only, default `0`) brings the old scheduling back,
+    to inject the error.
+  - The monitor reports a first W beat that is out of the AW order as
+    `AXI_MON/WDATA_OOO`, also when the beat comes before its own AW. It
+    tested every W beat against `wr_out_of_order_depth`: with a depth of 1
+    legal interleaving was reported, and with a larger depth a first W beat
+    ahead of an older AW passed. The monitor no longer uses
+    `wr_out_of_order_depth`, and the text of `AXI_MON/WDATA_OOO` changed.
+  - A bench whose AXI3 master sent write data ahead of older AWs through
+    `wr_out_of_order_depth` now gets the data in AW order. To keep the old
+    traffic it sets `allow_wdata_out_of_aw_order` and expects the error.
 - The monitor tests BVALID and RVALID against the handshakes they depend
   on (spec A3.3.1) on the first clock edge where they are high. It tested
   them at their own handshake, so a BVALID before the last W handshake, and
@@ -115,6 +133,9 @@ breaks are called out explicitly in their changelog entry.
 
 ### Added -- testbench
 
+- `ovip_axi3_wr_in_aw_order_test`: the traffic of `ovip_axi3_wr_ooo_test`
+  with a reorder window of ten writes and without the error injection bit.
+  The first W beats follow the AW order and no monitor reports anything.
 - `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
   in `log_line()`, and the lines that a master's logger writes carry their
   five times in that form and in order.
@@ -127,6 +148,11 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- testbench
 
+- `ovip_axi3_wr_ooo_test` is a negative test: its master sets
+  `allow_wdata_out_of_aw_order`, and both monitors report the nine first W
+  beats that are out of the AW order. `ovip_axi3_wr_interleaving_test`
+  expects 10 `AXI_MON/INTERLEAVING_EXCEED` errors, where it expected 82:
+  the ten writes start their data one after the other, in AW order.
 - `ovip_axi_signal_stability_test` checks that its two RRESP errors come on
   the two cycles where RRESP changes, and has a new block: a read whose
   RRESP changes on a stalled beat that is not the last (one error per

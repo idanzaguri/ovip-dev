@@ -269,6 +269,7 @@ Each cycle the scheduler first builds the **ready set** -- the transactions elig
 - **Per-ID ordering:** AXI requires data for a given ID to stay in order, so at most one transaction per ID is eligible at a time -- the oldest not-yet-complete one. Later transactions with the same ID wait their turn.
 - **Per-beat readiness:** a transaction is only eligible once its programmed inter-beat delay has elapsed.
 - **Interleave limit:** a *new* ID is only added to the in-flight set while fewer than `*_interleave_depth` IDs are currently interleaved.
+- **AXI3 write data order (the W scheduler of a master):** a write starts its data only when every write before it in the queue has started. See [AXI3 write data order](#axi3-write-data-order).
 
 ### Scheduling algorithms (`ovip_axi_scheduling_algorithm_t`)
 
@@ -283,6 +284,14 @@ Given the ready set, the algorithm chooses which transaction to drive:
 | `OVIP_AXI_SCH_ALG_ALWAYS_LAST` | Always pick the newest ready transaction. |
 
 > Note: round-robin currently rotates over the *positions* in each cycle's ready set, which spreads selection but is not a strict per-ID fairness guarantee (the ready set is recomputed every cycle). See the VIP source `ovip_axi_out_of_order_queue.sv` for exact behavior.
+
+### AXI3 write data order
+
+On AXI3 a slave gets the first W beat of each write in the order of the AW handshakes (spec A5.3.3). After its first beat a write may interleave its beats with those of other writes, up to `wr_interleave_depth` writes at a time. AXI4 has no write interleaving: there `wr_out_of_order_depth` and `wr_interleave_depth` of a master must be `1`.
+
+- **Master.** The W scheduler starts the data of a write only when every write before it in its queue has started. The queue is in AW order, so the first W beats leave in AW order. Inside the reorder window (`wr_out_of_order_depth`) the writes that have started interleave as the scheduling algorithm picks them. So interleaving needs both `wr_out_of_order_depth` and `wr_interleave_depth` above `1`.
+- **`cfg.allow_wdata_out_of_aw_order = 1`** (master only, AXI3 only, default `0`) drops this rule: the scheduler may start the data of a later AW first, inside the reorder window. That traffic is illegal on AXI3. The bit is there to inject the error.
+- **Monitor.** A first W beat that is out of the AW order is `AXI_MON/WDATA_OOO`. The first W beat of a write may come before its own AW, so the monitor compares the order of the first W beats with the order of the AWs, and reports the one that is out of place when it arrives. The monitor does not use `wr_out_of_order_depth`. Its limit for interleaving is `wr_interleave_depth` (`AXI_MON/INTERLEAVING_EXCEED`).
 
 ### Outstanding-transaction limits
 

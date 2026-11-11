@@ -111,6 +111,7 @@ function void ovip_axi_master_driver::build_phase(uvm_phase phase);
 	outstanding_wr_tr.interleaving_depth = cfg.wr_interleave_depth;
 	outstanding_wr_tr.scheduling_alg     = cfg.wr_scheduling_alg;
 	outstanding_wr_tr.q_type_is_wr_data = 1;
+	outstanding_wr_tr.allow_wdata_out_of_aw_order = cfg.allow_wdata_out_of_aw_order;
 
 	// Setting signal masks based on the configuration object.
 	ADDR_MASK = (ovip_axi_addr_t'(1)<<cfg.addr_width)-1;

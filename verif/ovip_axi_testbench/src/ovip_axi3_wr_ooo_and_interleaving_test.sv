@@ -1,7 +1,13 @@
-// Verifies the AXI3-specific write paths -- out-of-order completion across IDs
-// and W-channel data interleaving (an AXI3-only feature). Two test classes
-// share one sequence: ovip_axi3_wr_ooo_test (multiple IDs, in-order data) and
-// ovip_axi3_wr_interleaving_test (multiple IDs, interleaved data beats).
+// Verifies the AXI3 write data order (spec A5.3.3) and W-channel data
+// interleaving (an AXI3-only feature). Three test classes share one sequence:
+//   - ovip_axi3_wr_ooo_test: the master starts the data of the newest AW
+//     first (cfg.allow_wdata_out_of_aw_order, an error injection switch).
+//     Both monitors report every first W beat that is out of the AW order.
+//   - ovip_axi3_wr_in_aw_order_test: the same traffic and the same reorder
+//     window without the switch. The first W beats follow the AW order, and
+//     no monitor reports anything.
+//   - ovip_axi3_wr_interleaving_test: multiple IDs, interleaved data beats,
+//     with the first W beats in AW order.
 
 class ovip_axi3_ooo_wr_bursts_seq extends uvm_sequence#(ovip_axi_trans);
 
@@ -115,12 +121,25 @@ class ovip_axi3_wr_ooo_test extends ovip_axi_base_test;
 		master_cfg.wr_resp_out_of_order_depth = 10;
 		master_cfg.wr_interleave_depth = 1;
 		master_cfg.wr_scheduling_alg = OVIP_AXI_SCH_ALG_ALWAYS_LAST;
+		// error injection: the data of a later AW may start first
+		master_cfg.allow_wdata_out_of_aw_order = 1;
 
 		slave_cfg.wr_out_of_order_depth = 1;
 		slave_cfg.wr_resp_out_of_order_depth = 10;
 		slave_cfg.wr_interleave_depth = 1;
 
 	endfunction : build_phase
+
+	// The ten writes have the IDs 0 to 9, and their AWs go in that order. The
+	// master picks the newest write that is ready, so the data goes in the
+	// order 9, 8, ..., 0. The first W beat of ID 9 is ahead of nine older
+	// AWs, the one of ID 8 ahead of eight, and so on. ID 0 is in its place.
+	// Each error comes from the master monitor and from the slave monitor.
+	virtual function void expect_wdata_ooo_errors();
+		for(int id = 9; id >= 1; id--)
+			repeat(2)
+				custom_report_server.expected_errors.push_back($sformatf("AXI_MON.WDATA_OOO.*The first W beat of the write with ID 0x%0x came before the first W beat of %0d write", id, id));
+	endfunction : expect_wdata_ooo_errors
 
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
@@ -133,24 +152,7 @@ class ovip_axi3_wr_ooo_test extends ovip_axi_base_test;
 		s_drv.put_wready_pattern('{0,1});
 		m_drv.put_bready_pattern('{0,1});
 
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(10\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(10\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(9\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(9\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(8\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(8\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(7\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(7\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(6\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(6\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(5\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(5\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(4\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(4\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(3\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(3\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(2\\) exceeded the allowed value \\(1\\)");
-		custom_report_server.expected_errors.push_back("AXI_MON.*Out of order depth \\(2\\) exceeded the allowed value \\(1\\)");
+		expect_wdata_ooo_errors();
 
 		begin
 			ovip_axi3_ooo_wr_bursts_seq seq = ovip_axi3_ooo_wr_bursts_seq::type_id::create("seq");
@@ -162,6 +164,30 @@ class ovip_axi3_wr_ooo_test extends ovip_axi_base_test;
 
 
 endclass : ovip_axi3_wr_ooo_test
+
+
+// The traffic and the configuration of ovip_axi3_wr_ooo_test without the error
+// injection switch. The master still looks ten writes deep and picks the
+// newest one that is ready, but a write starts its data only after every
+// write before it has started. The first W beats follow the AW order, and
+// neither monitor reports anything.
+class ovip_axi3_wr_in_aw_order_test extends ovip_axi3_wr_ooo_test;
+
+	`uvm_component_utils(ovip_axi3_wr_in_aw_order_test)
+
+	function new(string name = "ovip_axi3_wr_in_aw_order_test", uvm_component parent);
+		super.new(name, parent);
+	endfunction : new
+
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		master_cfg.allow_wdata_out_of_aw_order = 0;
+	endfunction : build_phase
+
+	virtual function void expect_wdata_ooo_errors();
+	endfunction : expect_wdata_ooo_errors
+
+endclass : ovip_axi3_wr_in_aw_order_test
 
 
 
@@ -214,7 +240,11 @@ class ovip_axi3_wr_interleaving_test extends ovip_axi_base_test;
 			s_drv.put_wready_pattern('{0,1});
 			m_drv.put_bready_pattern('{0,1});
 
-			repeat(82)
+			// The ten writes start their data one after the other, in AW
+			// order, and the tenth starts while the first still has beats
+			// to send: ten beats see ten writes interleaved, one more than
+			// the slave's limit.
+			repeat(10)
 			custom_report_server.expected_errors.push_back("AXI_MON.*Write data interleaving depth \\(10\\) exceeded configured limit \\(9\\)");
 
 			seq.start(master_agent.sqr);

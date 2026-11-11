@@ -61,6 +61,13 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	protected ovip_axi_id_t wr_address_phase_order[$];
 	protected ovip_axi_id_t wr_resp_phase_order[$];
 
+	// AXI3: the first W beat of each write follows the AW order (spec A5.3.3).
+	// These two hold what the check has not paired yet: the AW handshakes
+	// whose write has no W beat so far, in AW order, and the first W beats
+	// whose write has no AW so far, in W order.
+	protected ovip_axi_id_t axi3_aw_wo_first_wbeat[$];
+	protected ovip_axi_id_t axi3_first_wbeat_wo_aw[$];
+
 	// Queue for managing read transactions ordering.
 	protected ovip_axi_id_t rd_address_phase_order[$];
 
@@ -157,6 +164,7 @@ class ovip_axi_monitor #(type IF_T = virtual ovip_axi_agent_if) extends uvm_moni
 	extern virtual function void check_wr_data_phase_post_address(ovip_axi_trans tr);
 	extern virtual function void close_wr_transaction(ovip_axi_trans tr);
 	extern virtual function void axi3_write_out_of_order_checker(ovip_axi_id_t id);
+	extern virtual function void axi3_write_addr_order_checker(ovip_axi_id_t id, bit data_started);
 	extern virtual task axi3_write_interleaved_monitor();
 
 	// Functions for checking channel activity.￼
@@ -273,6 +281,8 @@ task ovip_axi_monitor::rst_monitor();
 	wr_address_phase_order.delete();
 	wr_resp_phase_order.delete();
 	rd_address_phase_order.delete();
+	axi3_aw_wo_first_wbeat.delete();
+	axi3_first_wbeat_wo_aw.delete();
 
 	num_outstanding_wr = 0;
 	num_outstanding_rd = 0;
@@ -825,12 +835,37 @@ task ovip_axi_monitor::axi3_write_interleaved_monitor();
 endtask : axi3_write_interleaved_monitor
 
 
+// AXI3 write data order (spec A5.3.3): a slave gets the first W beat of each
+// write in the order of the AW handshakes. The beats after the first may
+// interleave, which axi3_write_interleaved_monitor counts. Called on the
+// first W beat of a write, with its WID. The AW of that write may still be
+// to come (data before address): then every AW that waits for its first W
+// beat is ahead of it.
 function void ovip_axi_monitor::axi3_write_out_of_order_checker(ovip_axi_id_t id);
-	int idx[$] = wr_address_phase_order.find_first_index() with (item == id);
-	if(idx.size() == 0) `uvm_fatal("SIM_ASSERT", $sformatf("missing matching entry in `wr_address_phase_order` array! ID=%0d", id))
-	if(idx[0] >= cfg.wr_out_of_order_depth)
-		`uvm_error({MESSAGE_TAG, "AXI_MON/WDATA_OOO"}, $sformatf("Out of order depth (%0d) exceeded the allowed value (%0d)", idx[0]+1, cfg.wr_out_of_order_depth))
+	int idx[$] = axi3_aw_wo_first_wbeat.find_first_index() with (item == id);
+	int ahead = (idx.size() != 0) ? idx[0] : axi3_aw_wo_first_wbeat.size();
+	if(ahead != 0)
+		`uvm_error({MESSAGE_TAG, "AXI_MON/WDATA_OOO"}, $sformatf("The first W beat of the write with ID 0x%0x came before the first W beat of %0d write(s) whose AW came earlier. On AXI3 the first W beats follow the AW order (spec A5.3.3).", id, ahead))
+	if(idx.size() != 0) axi3_aw_wo_first_wbeat.delete(idx[0]);
+	else                axi3_first_wbeat_wo_aw.push_back(id);
 endfunction : axi3_write_out_of_order_checker
+
+
+// The AW side of the same check. Called at each AW handshake, with its AWID.
+// `data_started` is 1 when W beats of this write came before its AW: then
+// every first W beat that waits for its AW and is older than this one is
+// ahead of it. With no W beat yet, every first W beat that waits for its AW
+// is ahead of it.
+function void ovip_axi_monitor::axi3_write_addr_order_checker(ovip_axi_id_t id, bit data_started);
+	int idx[$] = axi3_first_wbeat_wo_aw.find_first_index() with (item == id);
+	int ahead;
+	if(data_started && idx.size() == 0) `uvm_fatal("SIM_ASSERT", $sformatf("missing matching entry in `axi3_first_wbeat_wo_aw` array! ID=%0d", id))
+	ahead = data_started ? idx[0] : axi3_first_wbeat_wo_aw.size();
+	if(ahead != 0)
+		`uvm_error({MESSAGE_TAG, "AXI_MON/WDATA_OOO"}, $sformatf("The AW of the write with ID 0x%0x came before the AW of %0d write(s) whose first W beat came earlier. On AXI3 the first W beats follow the AW order (spec A5.3.3).", id, ahead))
+	if(data_started) axi3_first_wbeat_wo_aw.delete(idx[0]);
+	else             axi3_aw_wo_first_wbeat.push_back(id);
+endfunction : axi3_write_addr_order_checker
 
 
 task ovip_axi_monitor::waddr_phase_monitor();
@@ -852,6 +887,9 @@ task ovip_axi_monitor::waddr_phase_monitor();
 		// First, check if there is an open transaction missing the address phase
 		// (i.e., the first data beat was sampled before the address phase).
 		tr = locate_related_DBA_transaction(id);
+
+		if(cfg.protocol_type == OVIP_PROTOCOL_AXI3)
+			axi3_write_addr_order_checker(id, tr != null);
 
 		if(tr == null)
 		begin
@@ -922,8 +960,6 @@ task ovip_axi_monitor::wdata_phase_monitor();
 		begin
 			id = vif.monitor_cb.wid&WR_ID_MASK;
 			addr_phase_exists = (outstanding_wr_trans.exists(id) && outstanding_wr_trans[id].size());
-			if(addr_phase_exists)
-				axi3_write_out_of_order_checker(id);
 		end
 		else // In non-AXI3 ports, the ID is implicitly defined by the order of the address phases.
 		begin
@@ -972,6 +1008,10 @@ task ovip_axi_monitor::wdata_phase_monitor();
 			end
 		end
 
+
+		// AXI3: the first W beat of a write, against the AW order
+		if(cfg.protocol_type == OVIP_PROTOCOL_AXI3 && tr.burst_index == 0)
+			axi3_write_out_of_order_checker(id);
 
 		tr.data_phase_started = 1;
 		check_xz_write_data();
