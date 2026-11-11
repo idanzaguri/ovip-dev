@@ -107,6 +107,20 @@ class my_seq extends ovip_apb_base_master_sequence;
 endclass
 ```
 
+`apb_write` and `apb_read` build their items directly. A sequence that
+randomizes an `ovip_apb_trans` constrains it to the agent's configuration
+itself, because the item does not know the cfg: `addr` inside `addr_width`
+bits and aligned to the data bus width, and on an 8-bit or 16-bit bus `wdata`
+and `strb` inside the `data_width` bytes. The item keeps `strb` at 0 on a
+read by itself. The master driver warns about a field that is too wide and
+masks it, and the base slave sequence warns about an unaligned address.
+
+```systemverilog
+// addr_width = 16, data_width = 4
+if(!tr.randomize() with { addr < (1 << 16); addr % 4 == 0; })
+    `uvm_error("MY_SEQ", "randomize failed")
+```
+
 Completer side -- start the memory-backed base slave sequence (or a subclass)
 on the completer agent's `slave_sqr`. It must answer each request in zero
 simulation time (see the class header):

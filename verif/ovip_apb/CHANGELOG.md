@@ -120,6 +120,12 @@ breaks are called out explicitly in their changelog entry.
   waits column 50 characters wide, against 5 in the header, so every
   `setup_time` stood 45 characters to the right of its name. The column
   is 5 wide now.
+- README and the comment in `ovip_apb_defines.sv`: a bare `tr.randomize()`
+  of an `ovip_apb_trans` is not inside the agent's widths. The item does
+  not know the cfg, so with `addr_width = 16` every randomized item got
+  the PADDR width warning of the master driver. Both now say what a
+  sequence has to constrain: `addr` inside `addr_width` and aligned, and
+  on a narrow bus `wdata` and `strb`. The README has an example.
 
 ### Added -- testbench
 
