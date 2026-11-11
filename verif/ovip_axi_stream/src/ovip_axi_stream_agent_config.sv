@@ -40,8 +40,11 @@ class ovip_axi_stream_agent_config extends uvm_object;
 	bit parity_en  = 0; // AXI5-Stream only; turns on TVALIDCHK/TREADYCHK/TDATACHK/... checks
 
 	// Continuous_Packets profile (spec section 3.3): packets cannot interleave,
-	// no null bytes within a packet, TSTRB must not be present. The monitor
-	// enforces these when this is set.
+	// no null bytes within a packet, TSTRB must not be present. When this is
+	// set, check_config reports tstrb_en, and the monitor reports a transfer of
+	// another packet after one with TLAST LOW (AXIS_MON/PKT_SCOPE) and, with
+	// TKEEP present, a null byte within a packet (AXIS_MON/NULL_BYTE). The
+	// master driver does not check its items against the profile.
 	bit continuous_packets = 0;
 
 	// The monitor's X/Z check and stability check look at TDATA and TUSER on

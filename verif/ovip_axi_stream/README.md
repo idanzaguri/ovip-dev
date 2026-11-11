@@ -1,6 +1,6 @@
 # OVIP AXI-Stream
 
-UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **AXI5-Stream** (ARM IHI 0051B). One transmitter agent and one receiver agent on a single point-to-point channel; the monitor performs X/Z and signal-stability checks plus the AXI-Stream-specific protocol checks (TKEEP/TSTRB reserved combination, no interleaved packets with `continuous_packets`, TVALID-during-reset, exit-from-reset rule, AXI5 wake-up hold). Apache-2.0 licensed; same simulator portability story as the rest of the OVIP family.
+UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **AXI5-Stream** (ARM IHI 0051B). One transmitter agent and one receiver agent on a single point-to-point channel; the monitor performs X/Z and signal-stability checks plus the AXI-Stream-specific protocol checks (TKEEP/TSTRB reserved combination, no interleaved packets and no null bytes within a packet with `continuous_packets`, TVALID-during-reset, exit-from-reset rule, AXI5 wake-up hold). Apache-2.0 licensed; same simulator portability story as the rest of the OVIP family.
 
 ### At a glance
 
@@ -15,7 +15,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | AXI5 wake-up | TWAKEUP with the "hold until TREADY" rule enforced by the monitor |
 | AXI5 parity | Property declared (`Check_Type = Odd_Parity_Byte_All`); the `*chk` signals are wired through and reserved -- enforcement ships in a follow-up |
 | TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per transaction or per-agent |
-| Continuous-packets profile | Config flag enforces "no TSTRB, no nulls, no interleave" |
+| Continuous-packets profile | With `continuous_packets`, `check_config` rejects TSTRB and the monitor reports interleaved packets (`AXIS_MON/PKT_SCOPE`) and null bytes within a packet (`AXIS_MON/NULL_BYTE`) |
 | Scoreboard | `ovip_axi_stream_scoreboard` with per-TID FIFOs, `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |
 
 Full list of known limitations lives in [CHANGELOG.md](CHANGELOG.md); wanted-features in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -89,6 +89,8 @@ The monitor's X/Z check and its stability check look at TDATA and TUSER on the l
 A packet is a run of transfers of one stream between two consecutive `TLAST` assertions of that stream (or a single transfer if `TLAST` is asserted on every beat). The monitor accumulates beats into one `ovip_axi_stream_trans` and publishes the packet on its analysis port when `TLAST` is sampled. If `TLAST` is not enabled, each transfer is treated as a one-beat packet.
 
 A stream is a TID and TDEST pair, and streams may interleave transfer by transfer (spec sections 2.7 and 4.1). The monitor keeps one open packet per TID and TDEST pair (one for the channel when neither `tid_en` nor `tdest_en` is set). A transfer with another TID or TDEST while `TLAST` is LOW belongs to another stream and goes into the open packet of that stream. It is an error, `AXIS_MON/PKT_SCOPE`, only when `cfg.continuous_packets` is 1 (spec section 3.3). A reset drops every open packet.
+
+With `cfg.continuous_packets = 1` and TKEEP present the monitor also reports a null byte within a packet, `AXIS_MON/NULL_BYTE` (spec section 3.3): a TKEEP bit LOW in a transfer with `TLAST` LOW, or a null byte below a data byte in a transfer with `TLAST` HIGH. Null bytes above all the data bytes of the last transfer are legal.
 
 The transmitter driver sends one item as one packet, its beats in a row. It does not interleave streams.
 

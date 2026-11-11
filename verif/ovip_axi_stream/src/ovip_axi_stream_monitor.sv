@@ -15,7 +15,8 @@
 //     deassertion can be no earlier than the second rising ACLK edge
 //   - TKEEP = 0 with TSTRB = 1 is the reserved byte-qualifier combination
 //   - with cfg.continuous_packets: TID and TDEST must not change after a
-//     transfer with TLAST LOW (packets must not interleave)
+//     transfer with TLAST LOW (packets must not interleave), and a packet
+//     has no null bytes within it
 //   - AXI5: TWAKEUP, once asserted with TVALID, must stay HIGH until TREADY
 //   - AXI5: per-byte odd parity on every signal when parity_en is set
 class ovip_axi_stream_monitor extends uvm_monitor;
@@ -100,6 +101,7 @@ class ovip_axi_stream_monitor extends uvm_monitor;
 	extern virtual task          bus_monitor();
 	extern virtual function void sample_beat_into(ovip_axi_stream_trans tr);
 	extern virtual function void check_byte_qualifiers(ovip_axi_stream_trans tr);
+	extern virtual function void check_continuous_null_bytes(ovip_axi_stream_trans tr);
 	extern virtual function void check_packet_scope_stability(ovip_axi_stream_trans tr);
 	extern virtual function bit  is_packet_done();
 	extern virtual function void close_and_publish(ovip_axi_stream_trans tr);
@@ -405,6 +407,7 @@ task ovip_axi_stream_monitor::bus_monitor();
 
 		sample_beat_into(tr);
 		check_byte_qualifiers(tr);
+		check_continuous_null_bytes(tr);
 		check_packet_scope_stability(tr);
 
 		if(is_packet_done())
@@ -477,6 +480,34 @@ function void ovip_axi_stream_monitor::check_byte_qualifiers(ovip_axi_stream_tra
 		end
 	end
 endfunction : check_byte_qualifiers
+
+
+// Spec section 3.3: with Continuous_Packets there are no null bytes within a
+// packet. A transfer with TLAST LOW has every TKEEP bit HIGH. A transfer with
+// TLAST HIGH has null bytes only above all its data bytes, so its TKEEP is a
+// run of ones from bit 0 (or all zero: a last transfer with no data byte).
+// Without TKEEP on the interface there is no null byte.
+function void ovip_axi_stream_monitor::check_continuous_null_bytes(ovip_axi_stream_trans tr);
+	logic [`OVIP_AXI_STREAM_MAX_KEEP_WIDTH-1:0] keep;
+	if(!cfg.continuous_packets || !cfg.tkeep_en) return;
+	keep = vif.monitor_cb.tkeep & KEEP_MASK;
+	if(^keep === 1'bx) return; // the XZ check reports it
+	if(!is_packet_done())
+	begin
+		if(keep != KEEP_MASK)
+		begin
+			`uvm_error({MESSAGE_TAG, "AXIS_MON/NULL_BYTE"},
+				$sformatf("TKEEP=0x%0h with TLAST LOW. With continuous_packets every TKEEP bit must be HIGH in a transfer that is not the last of its packet (spec section 3.3).", keep))
+			tr.monitor_error = 1;
+		end
+	end
+	else if((keep & (keep + 1'b1)) != 0)
+	begin
+		`uvm_error({MESSAGE_TAG, "AXIS_MON/NULL_BYTE"},
+			$sformatf("TKEEP=0x%0h with TLAST HIGH. With continuous_packets null bytes are permitted only above all the data bytes (spec section 3.3).", keep))
+		tr.monitor_error = 1;
+	end
+endfunction : check_continuous_null_bytes
 
 
 // Spec section 3.3: with Continuous_Packets, packets must not interleave, so

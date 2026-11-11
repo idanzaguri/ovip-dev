@@ -15,6 +15,13 @@ breaks are called out explicitly in their changelog entry.
   0. With 1 the monitor's X/Z check and stability check cover TDATA and
   TUSER on every lane inside the configured widths, also the lanes of
   position bytes and null bytes.
+- With `continuous_packets = 1` and TKEEP present the monitor checks the
+  two null-byte rules of spec section 3.3 and reports `AXIS_MON/NULL_BYTE`:
+  for a TKEEP bit LOW in a transfer with TLAST LOW, and for a null byte
+  below a data byte in a transfer with TLAST HIGH. With the interleave
+  check (`AXIS_MON/PKT_SCOPE`) and the `tstrb_en` check of `check_config`
+  the flag now covers the three rules of the profile on the monitor side.
+  The master driver does not check its items against the profile.
 
 ### Changed -- VIP
 
@@ -110,8 +117,10 @@ breaks are called out explicitly in their changelog entry.
   transmitter agent is passive and the test drives the transfers through
   `master_cb` (`wire_transfer` in the base test).
 - `ovip_axi_stream_continuous_packets_test`: with `continuous_packets = 1`,
-  packets in a row give no error and interleaved packets give
-  `AXIS_MON/PKT_SCOPE`.
+  packets in a row give no error, interleaved packets give
+  `AXIS_MON/PKT_SCOPE`, and a null byte within a packet gives
+  `AXIS_MON/NULL_BYTE`, where null bytes above the data bytes of the last
+  transfer give none.
 - `ovip_axi_stream_byte_qual_default_test`: the TKEEP and TSTRB the master
   driver drives for items with `keep_beats` only, with no qualifier queue
   and with both queues.
@@ -262,9 +271,6 @@ These are tracked in [CONTRIBUTING.md](CONTRIBUTING.md) as wanted-features:
   the interface and reserved on the trans, but the monitor's odd-parity
   computation and the master driver's parity-bit generation ship in a
   follow-up release.
-- **Continuous-packets profile (spec section 3.3)** -- the config flag is
-  honored at `check_config` time; the monitor's runtime enforcement of "no
-  null bytes within a packet" is not yet wired up.
 - **UVM transaction recording** (`accept_tr` / `begin_tr` / `end_tr`) is
   not wired up.
 - **UVM callbacks** on the monitor and drivers are not provided.
