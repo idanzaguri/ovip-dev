@@ -20,12 +20,31 @@ breaks are called out explicitly in their changelog entry.
   started yet (it waits for the clock edge) when the reset comes on that
   edge: the item is completed to the sequencer and never driven, like a
   transfer the reset cuts.
+- After a requester broke the operating states (a SETUP of two cycles, or
+  an ACCESS left while PREADY was LOW and followed by a new SETUP), the
+  completer answered every later transfer with the response built for the
+  request before it, and nothing reported it after the first `APB_MON/FSM`.
+  The monitor forwards a request for the SETUP cycle it sees inside the
+  broken transfer, and the slave driver did not read PSEL and PENABLE while
+  it drove a response, so it took no item for that request. In two cases
+  the requester then waited for PREADY with no end: a SETUP of two cycles
+  answered with no wait states (PREADY came in the second SETUP cycle),
+  and PENABLE X on a SETUP cycle (the driver took no item at all). The
+  slave driver now reads PSEL and PENABLE on every cycle of a response,
+  with the tests the monitor uses: a cycle that is not ACCESS ends the
+  response, and when it is a SETUP cycle the response to the new request
+  starts on that edge.
 
 ### Added -- testbench
 
 - `ovip_apb_mid_test_reset_gap_test`: a reset in the gap after a transfer,
   and a reset on the clock edge the driver waits for with a new item. The
   sequences keep running; the bus must carry their transfers and no other.
+- `ovip_apb_fsm_violation_test`: reads that the test drives on the wires
+  with a SETUP of two cycles (0 to 3 wait states), an ACCESS cut short by
+  a new SETUP or by IDLE, and PENABLE X on SETUP. Each is an expected
+  `APB_MON` error; the read after it and the legal traffic after that
+  must return the data of their own addresses.
 
 ## [0.3.0] -- 2026-10-26
 
