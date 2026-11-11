@@ -55,6 +55,9 @@ class ovip_axi_stream_monitor extends uvm_monitor;
 	// LOW), else null. For the cfg.continuous_packets check.
 	protected ovip_axi_stream_trans prev_tr;
 
+	// ARESETn was sampled LOW at least once. For the exit-from-reset check.
+	protected bit reset_seen;
+
 	// The live bits of each payload signal, from cfg at the start of
 	// run_phase (the ovip_axi convention). The wires are MAX-width. An OVIP
 	// transmitter drives the unused upper bits to 0, but a DUT port wired to
@@ -148,7 +151,13 @@ task ovip_axi_stream_monitor::run_phase(uvm_phase phase);
 
 	// Run the reset-tied checkers immediately so the during-reset and
 	// exit-from-reset rules are observed even before the bus comes alive.
-	fork tvalid_low_during_reset_check(); join_none
+	fork
+		tvalid_low_during_reset_check();
+		begin
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn == 1'b0);
+			reset_seen = 1;
+		end
+	join_none
 
 	forever
 	begin
@@ -206,8 +215,12 @@ endtask : tvalid_low_during_reset_check
 // where ARESETn is first sampled HIGH (T1 in the figure); it is allowed to
 // rise on the next edge (T2). This task is forked right at that T1 edge by
 // run_phase, so we just check TVALID at the current edge -- no @cb here.
+// The edge is an exit from reset only after ARESETn was sampled LOW once: a
+// bench may hold ARESETn HIGH from time 0. Only TVALID == 1 is flagged, as in
+// the check during reset: X or Z there is not "TVALID asserted".
 task ovip_axi_stream_monitor::exit_from_reset_check();
-	if(vif.monitor_cb.tvalid !== 1'b0)
+	if(!reset_seen) return;
+	if(vif.monitor_cb.tvalid === 1'b1)
 		`uvm_error({MESSAGE_TAG, "AXIS_MON/RESET"}, "TVALID asserted on the same ACLK edge where ARESETn was first sampled HIGH -- spec section 2.8.2 requires TVALID to remain LOW for that edge.")
 endtask : exit_from_reset_check
 

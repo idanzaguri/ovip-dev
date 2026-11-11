@@ -108,6 +108,13 @@ breaks are called out explicitly in their changelog entry.
   transmitter dropped TWAKEUP with the reset, as an asynchronously reset
   one does. The check now ends the transfer on an edge where ARESETn is
   low, as the stability check does since 0.2.0.
+- The monitor's exit-from-reset check reported `AXIS_MON/RESET` with no
+  reset before it, on a bench that holds ARESETn HIGH from time 0: it took
+  the first clock edge with ARESETn HIGH as an exit from reset, and it
+  took a TVALID that is still X or Z there as asserted. The master
+  driver's first drive reaches the wire at the first clock edge, so such
+  a bench got the error with no traffic at all. The check now runs only
+  after ARESETn was sampled LOW once, and flags TVALID only when it is 1.
 - `ovip_axi_stream_simple_packet_seq` built 32-bit data for every bus
   width, so on a bus of less than 4 bytes the scoreboard reported
   `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
@@ -151,6 +158,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_wakeup_reset_test`: AXI5-Stream agents with TWAKEUP, a
   reset under a waiting beat with TVALID and TWAKEUP dropped with it, then
   a packet with TWAKEUP HIGH after the release.
+- `ovip_axi_stream_exit_from_reset_test`: TVALID HIGH before the first
+  reset and TVALID Z on an exit edge give no error, and TVALID HIGH on an
+  exit edge gives `AXIS_MON/RESET`.
 
 ## [0.2.0] -- 2026-10-26
 

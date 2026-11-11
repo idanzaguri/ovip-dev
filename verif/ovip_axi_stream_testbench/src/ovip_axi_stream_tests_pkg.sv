@@ -24,4 +24,5 @@ package ovip_axi_stream_tests_pkg;
 	`include "ovip_axi_stream_width_test.sv"
 	`include "ovip_axi_stream_undefined_lanes_test.sv"
 	`include "ovip_axi_stream_wakeup_reset_test.sv"
+	`include "ovip_axi_stream_exit_from_reset_test.sv"
 endpackage : ovip_axi_stream_tests_pkg

@@ -14,3 +14,4 @@ ovip_axi_stream_width_test
 ovip_axi_stream_undefined_lanes_test
 ovip_axi_stream_undefined_lanes_checked_test
 ovip_axi_stream_wakeup_reset_test
+ovip_axi_stream_exit_from_reset_test
