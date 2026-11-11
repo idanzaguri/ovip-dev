@@ -17,6 +17,12 @@ breaks are called out explicitly in their changelog entry.
   acknowledged passed in silence before. The acknowledge comes in the cycle
   after the last R beat or the B response, so a test has to run at least one
   more clock cycle after its last response. A reset drops what was owed.
+- A randomized `ovip_ace_trans` is a master-initiated item unless the caller
+  says otherwise: the new `c_direction_default` is a soft
+  `direction == OVIP_ACE_INITIATING`. `direction` was free before, and a
+  bare `randomize()` could return a snoop item, which the master driver put
+  on AR or AW as an AXI transaction. A sequence that wants a snoop item
+  writes `direction == OVIP_ACE_SNOOP` in its `with` block.
 
 ### Fixed
 
@@ -108,6 +114,20 @@ breaks are called out explicitly in their changelog entry.
   were never driven, and nothing was reported. The master driver reports
   `ACE_MASTER_DRV/SNOOP` as a `uvm_error` now and sends the response with
   DataTransfer cleared. The other CRRESP bits go out as the hook set them.
+- `randomize()` of an `ovip_ace_trans` returned reserved ARSNOOP and AWSNOOP
+  encodings and domains that the transaction type does not allow:
+  `c_domain_consistent_with_snoop` was true for every value, and nothing
+  constrained `snoop` but its top bit on a write. The new `c_snoop_legal`
+  keeps `snoop` to the encodings of Tables D3-7 and D3-8, and
+  `c_domain_consistent_with_snoop` now holds the domain rules of the same
+  tables. These two, `c_snoop_msb`, `c_no_barriers` and `c_awunique_default`
+  no longer depend on `direction`: a `with` block that asks for a
+  combination outside the tables makes `randomize()` fail, where it used to
+  pass by turning the item into a snoop. The comments in `ovip_ace_trans.sv`
+  and `ovip_ace_agent_config.sv` named a `check_trans_validity` hook of the
+  ACE master driver that never existed. They say what the constraints cover
+  and what the caller has to constrain (README, "Randomizing an
+  `ovip_ace_trans`").
 
 ## [0.1.2] -- 2026-10-26
 

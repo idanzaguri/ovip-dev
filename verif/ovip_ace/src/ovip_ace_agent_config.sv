@@ -51,9 +51,9 @@ class ovip_ace_agent_config extends ovip_axi_agent_config;
 	// -----------------------------------------------------------------
 	// D12 interface-control tie-offs
 	// -----------------------------------------------------------------
-	// Constrain what the master is permitted to issue. The check_trans_validity
-	// hooks in the master driver flag any sequence that asks for an outlawed
-	// AxDOMAIN or a cache-maintenance transaction when broadcast is disabled.
+	// What the master is permitted to issue (BROADCASTINNER, BROADCASTOUTER,
+	// BROADCASTCACHEMAINT). These three fields have no effect in this
+	// version: nothing in the VIP reads them.
 	bit broadcast_inner_en       = 1;
 	bit broadcast_outer_en       = 1;
 	bit broadcast_cache_maint_en = 1;

@@ -6,12 +6,13 @@
 // originated, response on R/B + RACK/WACK) or an interconnect-initiated snoop
 // (direction = SNOOP -- AC originated, master answers on CR + optionally CD).
 //
-// The intra-class constraints below restrict {tr_type, domain, snoop, bar} to
-// the rough legal envelope from Table D3-7 / D3-8 / G4-1. Fine-grained
-// per-transaction constraints (cache-line-size constraints from Table D3-10,
-// AWUNIQUE rules from Table D3-9, ACE-Lite restrictions from Tables D11-1/2)
-// are enforced at runtime in the master driver's check_trans_validity hook so
-// the constraint solver isn't asked to find the whole intersection.
+// The constraints below keep the AR/AW fields of a randomized item inside the
+// AxSNOOP / AxDOMAIN combinations of Tables D3-7 and D3-8 and the AWUNIQUE
+// rules of Table D3-9, with AxBAR at 00 (no barriers). The item does not know
+// the agent's config, so the caller constrains what depends on it: the cache
+// line rules of Table D3-10 (address, AxLEN, AxSIZE, AxBURST) and the ACE-Lite
+// subset of Tables D11-1 and D11-2. No driver checks an item before it goes
+// on the wire: ovip_ace_monitor reports what it sees there.
 
 class ovip_ace_trans extends ovip_axi_trans;
 
@@ -67,38 +68,71 @@ class ovip_ace_trans extends ovip_axi_trans;
 
 	// -- Constraints --------------------------------------------------------
 
-	// Master-direction snoop encoding sanity. Reads use ARSNOOP[3:0], writes
-	// use AWSNOOP[2:0] (MSB must be 0). Full Table D3-7 / D3-8 legality is
-	// enforced by the driver's check_trans_validity at runtime.
+	// A randomized item is a master-initiated transaction unless the caller
+	// asks for a snoop with "direction == OVIP_ACE_SNOOP".
+	constraint c_direction_default {
+		soft direction == OVIP_ACE_INITIATING;
+	}
+
+	// The constraints below are on the AR/AW fields. They hold whatever the
+	// direction is, so a with block that asks for a combination outside the
+	// tables makes randomize() fail. A snoop item does not use these fields.
+
+	// Snoop encoding sanity. Reads use ARSNOOP[3:0], writes use AWSNOOP[2:0]
+	// (MSB must be 0). c_snoop_legal keeps the value to the encodings of
+	// Tables D3-7 and D3-8.
 	constraint c_snoop_msb {
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS) ->
+		(tr_type == OVIP_AXI_WRITE_TRANS) ->
 			(snoop[3] == 1'b0);
+	}
+
+	// The ARSNOOP encodings of Table D3-7 for a read and the AWSNOOP
+	// encodings of Table D3-8 for a write. Every other value is Reserved.
+	constraint c_snoop_legal {
+		(tr_type == OVIP_AXI_READ_TRANS) ->
+			(snoop inside {4'b0000, 4'b0001, 4'b0010, 4'b0011, 4'b0111, 4'b1000,
+			               4'b1001, 4'b1011, 4'b1100, 4'b1101, 4'b1110, 4'b1111});
+		(tr_type == OVIP_AXI_WRITE_TRANS) ->
+			(snoop[2:0] inside {3'b000, 3'b001, 3'b010, 3'b011, 3'b100, 3'b101});
 	}
 
 	// BAR field: barriers are deprecated and not supported in v0.1.
 	constraint c_no_barriers {
-		(direction == OVIP_ACE_INITIATING) -> (bar == OVIP_ACE_BAR_NORMAL_RESPECT);
+		bar == OVIP_ACE_BAR_NORMAL_RESPECT;
 	}
 
-	// Non-snooping transactions (ReadNoSnoop / WriteNoSnoop) must use
-	// AxDOMAIN in {Non-shareable, System}; coherent transactions must use
-	// AxDOMAIN in {Inner Shareable, Outer Shareable}.
+	// AxDOMAIN per transaction type (Tables D3-7 and D3-8). AxSNOOP all zeros
+	// is legal in every domain: ReadNoSnoop / WriteNoSnoop when Non-shareable
+	// or System, ReadOnce / WriteUnique when Inner or Outer Shareable.
 	constraint c_domain_consistent_with_snoop {
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_READ_TRANS && snoop == 4'b0000 && domain != OVIP_ACE_DOMAIN_NON_SHAREABLE) ->
-			(domain == OVIP_ACE_DOMAIN_SYSTEM || domain == OVIP_ACE_DOMAIN_INNER_SHAREABLE || domain == OVIP_ACE_DOMAIN_OUTER_SHAREABLE);
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b000 && domain != OVIP_ACE_DOMAIN_NON_SHAREABLE) ->
-			(domain == OVIP_ACE_DOMAIN_SYSTEM || domain == OVIP_ACE_DOMAIN_INNER_SHAREABLE || domain == OVIP_ACE_DOMAIN_OUTER_SHAREABLE);
+		// ReadShared, ReadClean, ReadNotSharedDirty, ReadUnique, CleanUnique,
+		// MakeUnique and the DVM transactions: Inner or Outer Shareable.
+		(tr_type == OVIP_AXI_READ_TRANS &&
+		 (snoop inside {4'b0001, 4'b0010, 4'b0011, 4'b0111, 4'b1011, 4'b1100, 4'b1110, 4'b1111})) ->
+			(domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE});
+		// CleanShared, CleanInvalid and MakeInvalid: any domain but System.
+		(tr_type == OVIP_AXI_READ_TRANS &&
+		 (snoop inside {4'b1000, 4'b1001, 4'b1101})) ->
+			(domain != OVIP_ACE_DOMAIN_SYSTEM);
+		// WriteLineUnique and Evict: Inner or Outer Shareable.
+		(tr_type == OVIP_AXI_WRITE_TRANS &&
+		 (snoop[2:0] inside {3'b001, 3'b100})) ->
+			(domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE});
+		// WriteClean, WriteBack and WriteEvict: any domain but System.
+		(tr_type == OVIP_AXI_WRITE_TRANS &&
+		 (snoop[2:0] inside {3'b010, 3'b011, 3'b101})) ->
+			(domain != OVIP_ACE_DOMAIN_SYSTEM);
 	}
 
 	// AWUNIQUE per Table D3-9: WriteEvict (AWSNOOP=0b101) must assert it and
 	// WriteClean (AWSNOOP=0b010) must deassert it. Every other write may
 	// assert it: it is LOW unless the caller constrains it to 1.
 	constraint c_awunique_default {
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101) ->
+		(tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101) ->
 			(awunique == 1'b1);
-		(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b010) ->
+		(tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b010) ->
 			(awunique == 1'b0);
-		soft awunique == (direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101);
+		soft awunique == (tr_type == OVIP_AXI_WRITE_TRANS && snoop[2:0] == 3'b101);
 	}
 
 

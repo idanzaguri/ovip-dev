@@ -71,6 +71,29 @@ See [`ovip_ace.f`](ovip_ace.f) for the VCS / Xcelium invocations.
   RACK/WACK, RRESP\[3:2\] tied off; permitted transactions restricted to the
   Table D11-1 / D11-2 subset (enforced by the monitor).
 
+## Randomizing an `ovip_ace_trans`
+
+The constraints of `ovip_ace_trans` keep a randomized item inside the tables
+of IHI 0022H that do not depend on the agent:
+
+| Constraint | What it gives |
+|---|---|
+| `c_direction_default` | `direction` is `OVIP_ACE_INITIATING` (a soft constraint). Write `direction == OVIP_ACE_SNOOP` in the `with` block for a snoop item. |
+| `c_snoop_msb`, `c_snoop_legal` | `snoop` is an ARSNOOP encoding of Table D3-7 for a read, and an AWSNOOP encoding of Table D3-8 for a write. |
+| `c_domain_consistent_with_snoop` | `domain` is one that Table D3-7 or D3-8 allows for that transaction type. |
+| `c_awunique_default` | Table D3-9: `awunique` is 1 for WriteEvict and 0 for WriteClean. For every other item it is 0 (a soft constraint): write `awunique == 1` to assert it. |
+| `c_no_barriers` | `bar` is `OVIP_ACE_BAR_NORMAL_RESPECT`. |
+
+The last four rows are on the AR/AW fields and hold whatever the direction
+is: a `with` block that asks for a combination outside the tables makes
+`randomize()` fail. A snoop item does not use these fields.
+
+The item does not know the agent's config, so the caller constrains the rest:
+the cache line rules of Table D3-10 (address, `len`, `size`, `burst`), the
+ACE-Lite subset of Tables D11-1 and D11-2, and the fields of `ovip_axi_trans`
+(see the [`ovip_axi` README](../ovip_axi/README.md)). No driver checks an item
+before it goes on the wire. The monitor reports what it sees there.
+
 ## Compile-Time Defines
 
 | Define | Default | Meaning |
