@@ -173,6 +173,12 @@ breaks are called out explicitly in their changelog entry.
   transfer (`AXI_MON/INVALID_WSTRB` on a narrow transfer), and one that
   starts below half never strobed its upper bytes. It keeps `size - u`
   bits now.
+- The master driver refused a read whose `data_delay` has entries.
+  `check_trans_validity` compared `data_delay.size()` with
+  `data_beats.size()` for a read too, and a read request has no data
+  beats. Every randomized read ended in UVM_FATAL, because the constraints
+  of `ovip_axi_trans` give one `data_delay` entry per beat. The check
+  applies to writes only now.
 
 ### Added -- testbench
 
@@ -180,6 +186,8 @@ breaks are called out explicitly in their changelog entry.
   beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
   offset below, at and above half the beat. It checks the strobes of the
   short beats and the bytes in the memory.
+- `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
+  entry per beat complete with the bytes of the memory.
 
 ### Changed -- testbench
 

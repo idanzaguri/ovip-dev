@@ -45,4 +45,5 @@ package ovip_tests_pkg;
 	`include "ovip_axi_monitor_checks_test.sv"
 	`include "ovip_axi_slave_seq_call_pre_post_test.sv"
 	`include "ovip_axi_simple_bursts_seq_test.sv"
+	`include "ovip_axi_master_item_test.sv"
 endpackage : ovip_tests_pkg

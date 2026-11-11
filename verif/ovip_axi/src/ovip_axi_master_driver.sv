@@ -662,7 +662,8 @@ function bit ovip_axi_master_driver::check_trans_validity(ovip_axi_trans tr);
 		end
 	end
 
-	if(tr.data_delay.size() > tr.data_beats.size())
+	// A read request has no data beats, and the master does not use the data_delay of a read
+	if(tr.tr_type == OVIP_AXI_WRITE_TRANS && tr.data_delay.size() > tr.data_beats.size())
 	begin
 		err_flag = 1;
 		`uvm_warning("TR_CHK", $sformatf("data_delay size (%0d) is bigger than transaction length",tr.data_delay.size()))
