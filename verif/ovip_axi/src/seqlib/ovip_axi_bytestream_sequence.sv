@@ -82,7 +82,10 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 		super.new(name);   // the base leaves the response queue unbounded
 	endfunction
 
-	virtual task pre_body();
+	// The settings of a run, from the agent's config and the caller's fields.
+	// body() calls it first, so it also runs for a sequence that a parent
+	// starts as its child.
+	virtual function void init_stream();
 		auto_byte_lanes_alignment = p_sequencer.cfg.auto_byte_lanes_alignment;
 		bus_width = int'(p_sequencer.cfg.bus_width);
 
@@ -119,7 +122,7 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 			data = {};
 		end
 		trans.delete();
-	endtask : pre_body
+	endfunction : init_stream
 
 
 	// INCR: the stream from `addr` upward, cut at 4 KiB and at len_cap+1 beats
@@ -262,6 +265,7 @@ class ovip_axi_bytestream_sequence extends ovip_axi_base_master_sequence;
 
 	virtual task body();
 		ovip_axi_trans rsp;
+		init_stream();
 		split_addr_range_to_axi_chunks();
 
 		foreach(axi_addr[ii])

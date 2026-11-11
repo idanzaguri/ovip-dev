@@ -13,7 +13,10 @@
 //   5. Four streams at once on the master with mixed timing, one with its data
 //      before its address: the W bursts must pair with the AWs in order and
 //      every stream's bytes must land where it wrote them.
-// ovip_axi_bytestream_lite_test runs 1, 2 and 5 on AXI4-Lite, where every
+//   6. The sequence as a child sequence: a parent starts it with
+//      call_pre_post = 0, as `uvm_do and `uvm_send start a child, so UVM
+//      does not call its pre_body(). A write and a read back of its bytes.
+// ovip_axi_bytestream_lite_test runs 1, 2, 5 and 6 on AXI4-Lite, where every
 // burst must be one beat of the bus width whatever the caller asked for.
 
 // A slave sequence that logs the strobed bytes of every FIXED beat per
@@ -41,6 +44,22 @@ class ovip_axi_bytestream_log_slave_seq extends ovip_axi_base_slave_sequence;
 		super.write_transaction_to_mem(tr);
 	endtask : write_transaction_to_mem
 endclass : ovip_axi_bytestream_log_slave_seq
+
+
+// Runs a bytestream sequence as its child, the way `uvm_do and `uvm_send
+// start one: with call_pre_post = 0.
+class ovip_axi_bytestream_parent_seq extends uvm_sequence#(ovip_axi_trans);
+	ovip_axi_bytestream_sequence child;
+	`uvm_object_utils(ovip_axi_bytestream_parent_seq)
+
+	function new(string name = "ovip_axi_bytestream_parent_seq");
+		super.new(name);
+	endfunction
+
+	virtual task body();
+		child.start(m_sequencer, this, -1, 0);
+	endtask : body
+endclass : ovip_axi_bytestream_parent_seq
 
 
 class ovip_axi_bytestream_test extends ovip_axi_base_test;
@@ -282,6 +301,38 @@ class ovip_axi_bytestream_test extends ovip_axi_base_test;
 		end
 	endtask : concurrent_round
 
+	// 6: the sequence as the child of another sequence, started with
+	// call_pre_post = 0: a write, then a read back of the same bytes
+	task child_round(int round);
+		int bus = int'(master_cfg.bus_width);
+		int n = $urandom_range(600, 1);
+		ovip_axi_addr_t addr = window() + (lite ? $urandom_range(100, 0) * bus : $urandom_range(300, 0));
+		ovip_bytestream data, after;
+		ovip_axi_bytestream_parent_seq parent;
+		ovip_axi_bytestream_sequence wr, rd;
+		string what = $sformatf("child round %0d at 0x%0x, %0d bytes", round, addr, n);
+
+		repeat(n) data.push_back($urandom);
+		wr = ovip_axi_bytestream_sequence::type_id::create("child_wr");
+		wr.tr_type = OVIP_AXI_WRITE_TRANS;
+		wr.addr = addr; wr.data = data;
+		parent = ovip_axi_bytestream_parent_seq::type_id::create("parent_wr");
+		parent.child = wr;
+		parent.start(master_agent.sqr);
+		check_bursts(wr, 255, {what, " write"});
+		after = mem.read_bytestream(addr, n);
+		expect_ok(after == data, $sformatf("%s write: memory\n  expected %s\n  got      %s", what, bs2string(data), bs2string(after)));
+
+		rd = ovip_axi_bytestream_sequence::type_id::create("child_rd");
+		rd.tr_type = OVIP_AXI_READ_TRANS;
+		rd.addr = addr; rd.read_size = n;
+		parent = ovip_axi_bytestream_parent_seq::type_id::create("parent_rd");
+		parent.child = rd;
+		parent.start(master_agent.sqr);
+		check_bursts(rd, 255, {what, " read"});
+		expect_ok(rd.data == data, $sformatf("%s read: data\n  expected %s\n  got      %s", what, bs2string(data), bs2string(rd.data)));
+	endtask : child_round
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -294,6 +345,7 @@ class ovip_axi_bytestream_test extends ovip_axi_base_test;
 			for(int r = 0; r < 3; r++) fixed_read_round(r);
 		end
 		for(int r = 0; r < 3; r++) concurrent_round(r);
+		for(int r = 0; r < 2; r++) child_round(r);
 		#100ns;
 		`uvm_info("BYTESTREAM", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
 		phase.drop_objection(this);

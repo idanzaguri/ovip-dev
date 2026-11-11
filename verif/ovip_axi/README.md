@@ -530,6 +530,10 @@ On a write `strb` holds one bit per byte (all on by default); a byte with its
 strobe off is not written. On an AXI4-Lite port every burst is one beat of the
 bus width whatever `size` and `max_len` say. WRAP is refused.
 
+The sequence also runs as a child sequence, started with `uvm_send` or with
+`start(sequencer, parent, -1, 0)`: `body()` takes its settings from the
+agent's config itself, in `init_stream()`, and does not need `pre_body()`.
+
 ```systemverilog
 ovip_axi_bytestream_sequence wr = ovip_axi_bytestream_sequence::type_id::create("wr");
 wr.addr = 'h1003; wr.max_len = 7;               // bursts of up to 8 beats of the bus width

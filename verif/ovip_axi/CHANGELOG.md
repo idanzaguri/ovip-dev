@@ -211,6 +211,13 @@ breaks are called out explicitly in their changelog entry.
   fifth. `protocol_type` defaults to AXI3, and the config class now writes
   that default out. Set it on every agent: an agent left at the default
   beside an AXI4 master never completes a write with a non-zero AWID.
+- `ovip_axi_bytestream_sequence` did its setup in `pre_body()`, which UVM
+  does not call for a sequence started with `call_pre_post = 0`. That is
+  how `uvm_do` and `uvm_send` start a child sequence. The bytes per beat
+  then stayed 0, the split of the stream never ended, and the simulation
+  hung in zero time. The setup is now `init_stream()`, which `body()`
+  calls first. A subclass that overrode `pre_body()` to change the setup
+  overrides `init_stream()` now.
 
 ### Added -- testbench
 
@@ -260,6 +267,9 @@ breaks are called out explicitly in their changelog entry.
   of wall time instead of the 1000 rounds that ran past the site's runtime
   cap, and prints a `ROUNDS:` line with the calls per second. Locally it
   still runs 1000 rounds.
+- `ovip_axi_bytestream_test` and `ovip_axi_bytestream_lite_test`: a round
+  that runs the sequence as the child of another sequence, started with
+  `call_pre_post = 0`.
 
 ## [0.5.0] -- 2026-10-26
 
