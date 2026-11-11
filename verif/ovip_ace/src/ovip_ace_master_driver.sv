@@ -48,6 +48,9 @@ class ovip_ace_master_driver extends ovip_axi_master_driver #(virtual ovip_ace_a
 
 	// Test-overridable hook that decides how this master responds to a given
 	// snoop. Default behaves like an empty cache: CRRESP=0, no data, no error.
+	// A response that sets snoop_resp.data_transfer puts the CD beats in
+	// snoop_data_beats; with none, the driver reports an error and clears
+	// data_transfer.
 	extern virtual function void build_snoop_response(ovip_ace_trans snoop_tr);
 
 endclass : ovip_ace_master_driver
@@ -164,6 +167,14 @@ task ovip_ace_master_driver::snoop_phase_driver();
 		snoop_tr.acsnoop_code = vif.monitor_cb.acsnoop;
 		snoop_tr.acprot       = vif.monitor_cb.acprot;
 		build_snoop_response(snoop_tr);
+
+		// DataTransfer promises a full cache line on CD. A response that
+		// sets it and gives no beat to send goes out with DataTransfer LOW.
+		if(snoop_tr.snoop_resp.data_transfer && snoop_tr.snoop_data_beats.size() == 0)
+		begin
+			`uvm_error("ACE_MASTER_DRV/SNOOP", "build_snoop_response() set CRRESP.DataTransfer and left snoop_data_beats empty; the response is sent with DataTransfer cleared")
+			snoop_tr.snoop_resp.data_transfer = 1'b0;
+		end
 
 		// Drive CR and CD side by side. Spec D3.9: CRVALID and CDVALID must
 		// not wait for CRREADY or CDREADY, so neither channel waits for the

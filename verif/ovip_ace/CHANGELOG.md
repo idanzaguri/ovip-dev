@@ -102,6 +102,12 @@ breaks are called out explicitly in their changelog entry.
 - An ACE-Lite master drove RACK and WACK. ACE-Lite has neither signal
   (D11.1). `rack_wack_driver` runs in the ACE profile only now, and an
   ACE-Lite master leaves both wires LOW.
+- A `build_snoop_response()` override that set `snoop_resp.data_transfer`
+  and left `snoop_data_beats` empty sent CRRESP with DataTransfer HIGH and
+  no CD beat. The slave driver then waited for CD forever, later snoops
+  were never driven, and nothing was reported. The master driver reports
+  `ACE_MASTER_DRV/SNOOP` as a `uvm_error` now and sends the response with
+  DataTransfer cleared. The other CRRESP bits go out as the hook set them.
 
 ## [0.1.2] -- 2026-10-26
 
