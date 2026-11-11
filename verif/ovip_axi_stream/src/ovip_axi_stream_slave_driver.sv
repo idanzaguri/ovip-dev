@@ -105,6 +105,14 @@ endtask : tready_driver
 task ovip_axi_stream_slave_driver::play_pattern(ovip_axi_stream_ready_pattern_t pat);
 	bit level;
 	if(pat.cycles.size() == 0) pat = '{cycles:'{0, 1}, loop:0};
+	// A pattern with no cycle in it has no level to hold, and with loop=1 it
+	// would never let time advance: play always ready instead, as the
+	// ovip_axi drivers do for their ready patterns.
+	if(pat.cycles.sum() == 0)
+	begin
+		`uvm_warning({MESSAGE_TAG, "AXIS_DRV/TREADY_PATTERN"}, "TREADY pattern cycles[] sum to 0: falling back to '{cycles:'{0, 1}, loop:0} (always ready).")
+		pat = '{cycles:'{0, 1}, loop:0};
+	end
 	do begin
 		for(int ii = 0; ii < pat.cycles.size(); ii++)
 		begin

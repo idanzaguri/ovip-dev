@@ -58,6 +58,10 @@ breaks are called out explicitly in their changelog entry.
   reported with an `AXIS_DRV/TR_CHK` warning (the so far unused
   `OVIP_AXI_STREAM_CHECK_VALUE_VS_SIGNAL_WIDTH`). If you see the warning,
   fix the item or the width in the agent config.
+- A one-shot TREADY pattern whose cycle counts sum to 0 no longer holds
+  the level of its last index (`'{0}` held TREADY LOW). It is played as
+  always ready, with the `AXIS_DRV/TREADY_PATTERN` warning. To hold TREADY
+  LOW use `'{1}` with `loop = 0`.
 
 ### Fixed -- VIP
 
@@ -115,6 +119,11 @@ breaks are called out explicitly in their changelog entry.
   driver's first drive reaches the wire at the first clock edge, so such
   a bench got the error with no traffic at all. The check now runs only
   after ARESETn was sampled LOW once, and flags TVALID only when it is 1.
+- A TREADY pattern with `loop = 1` whose cycle counts are all 0 was an
+  endless loop in zero time in the slave driver: the simulation stopped
+  advancing. A pattern whose counts sum to 0 now falls back to always
+  ready with an `AXIS_DRV/TREADY_PATTERN` warning, as the `ovip_axi`
+  drivers do for their ready patterns.
 - `ovip_axi_stream_simple_packet_seq` built 32-bit data for every bus
   width, so on a bus of less than 4 bytes the scoreboard reported
   `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
@@ -161,6 +170,8 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_stream_exit_from_reset_test`: TVALID HIGH before the first
   reset and TVALID Z on an exit edge give no error, and TVALID HIGH on an
   exit edge gives `AXIS_MON/RESET`.
+- `ovip_axi_stream_tready_pattern_test`: patterns whose counts sum to 0
+  give the warning and always ready.
 
 ## [0.2.0] -- 2026-10-26
 

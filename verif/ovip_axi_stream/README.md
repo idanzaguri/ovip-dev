@@ -112,7 +112,7 @@ Three delivery routes (same model as the ovip_axi ready patterns):
 2. **Via the transaction** -- set `tr.tready_pattern` to override for *future* incoming packets.
 3. **Direct helper** -- call `slave_agent.slave_drv.put_tready_pattern(cycles, loop)` from a test/sequence at any time.
 
-All three routes feed the same per-channel mailbox; pushing a new pattern preempts the one currently running and restarts driving from its first element.
+All three routes feed the same per-channel mailbox; pushing a new pattern preempts the one currently running and restarts driving from its first element. A pattern whose cycle counts sum to 0 has no level to hold: the driver plays always-ready instead and reports an `AXIS_DRV/TREADY_PATTERN` warning.
 
 With `tready_en = 0` the interface has no TREADY. The transmitter driver and the monitor take it as HIGH (spec section 3.1.1), so every cycle with TVALID HIGH is a transfer. The receiver driver does not drive the wire and plays no pattern, and `put_tready_pattern` only reports a warning.
 
