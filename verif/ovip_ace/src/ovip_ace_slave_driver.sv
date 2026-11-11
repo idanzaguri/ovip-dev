@@ -89,13 +89,14 @@ function void ovip_ace_slave_driver::drive_rd_channel(ovip_axi_trans tr);
 	ovip_ace_trans ace_tr;
 	bit [3:0] resp4 = 4'b0;
 
-	// Inherited code drives rdata / rid / ruser / rlast and writes
-	// rresp <= tr.resp on the last beat. We need rresp[3:2] (IsShared,
-	// PassDirty) driven on every beat -- D3.2.1 requires them constant
-	// across the burst -- so we overwrite rresp here unconditionally.
+	// Inherited code drives rdata / rid / ruser / rlast and the 2-bit RRESP
+	// of the beat. The ACE RRESP has four bits, so it is driven again here on
+	// every beat: [1:0] is the response of this beat, as in the base class,
+	// and [3:2] are IsShared and PassDirty, which D3.2.1 requires constant
+	// across the burst.
 	super.drive_rd_channel(tr);
 
-	resp4[1:0] = tr.resp;
+	resp4[1:0] = tr.resp_of_beat(tr.burst_index);
 	if($cast(ace_tr, tr) && ace_tr.direction == OVIP_ACE_INITIATING
 	    && ace_cfg.profile == OVIP_ACE_PROFILE_ACE)
 	begin

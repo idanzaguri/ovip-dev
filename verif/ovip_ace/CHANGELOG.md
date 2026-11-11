@@ -62,6 +62,12 @@ breaks are called out explicitly in their changelog entry.
   edges or from a thread woken by `@(posedge aclk)`. `snoop_request_driver`
   waits for the clock edge before it drives AC now. ACVALID rises one clock
   later than before for a snoop that was pushed on a clock edge.
+- The ACE slave driver drove RRESP[1:0] from `resp` on every beat, so the
+  per-beat responses that a slave sequence puts in `resp_beats` (an
+  `ovip_axi` feature) were lost: `resp_beats = {OKAY, SLVERR}` went out as
+  OKAY on both beats. RRESP[1:0] is the response of the beat now, as in
+  `ovip_axi_slave_driver`, and RRESP[3:2] still carry IsShared and
+  PassDirty on every beat.
 
 ## [0.1.2] -- 2026-10-26
 
