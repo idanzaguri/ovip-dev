@@ -37,6 +37,13 @@ class ovip_apb_agent_config extends uvm_object;
 	// LOW then shows it. Off by default.
 	bit randomize_idle_payload = 0;
 
+	// The lanes of PWDATA that the monitor checks for X/Z and for stability
+	// during a write. 0 (the default): the lanes whose PSTRB bit is HIGH,
+	// which are the only ones that must be valid (spec Appendix A.1), and
+	// every lane on an agent with pstrb_en = 0. 1: every lane inside the
+	// data width, whatever PSTRB says.
+	bit check_undefined_data_lanes = 0;
+
 	// Completer-side default wait-state range, used by the base slave
 	// sequence when the test doesn't override its knobs.
 	int unsigned default_min_wait_states = 0;

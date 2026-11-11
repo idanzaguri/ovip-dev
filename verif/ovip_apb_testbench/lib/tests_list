@@ -6,4 +6,6 @@ ovip_apb_mid_test_reset_test
 ovip_apb_slave_out_of_range_test
 ovip_apb_smoke_test
 ovip_apb_strobe_test
+ovip_apb_undefined_data_lanes_no_pstrb_test
+ovip_apb_undefined_data_lanes_test
 ovip_apb_wait_states_test

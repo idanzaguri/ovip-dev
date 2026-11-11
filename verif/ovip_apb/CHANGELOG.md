@@ -9,8 +9,31 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added -- VIP
+
+- `check_undefined_data_lanes` in `ovip_apb_agent_config`, 0 by default.
+  With 1 the monitor checks every lane of PWDATA inside the data width for
+  X/Z and for stability, whatever PSTRB says, as it did up to 0.3.0. See
+  the change below.
+
+### Changed -- VIP
+
+- The monitor checks PWDATA for X/Z and for stability only on the lanes
+  whose PSTRB bit is HIGH, the lanes that must be valid in a write (spec
+  Appendix A.1). It checked every lane inside the data width, so a
+  requester that leaves a lane with a LOW strobe at X, or changes it
+  during the transfer, got `APB_MON/XZ_CHECK` and `APB_MON/STABILITY`
+  errors on legal traffic: one write with PSTRB 4'b0011 and X on
+  PWDATA[31:16] gave 10. An agent with `pstrb_en = 0` has no such lane
+  and is checked on every lane as before. To keep the checks on every
+  lane, set `cfg.check_undefined_data_lanes = 1`.
+
 ### Fixed -- VIP
 
+- The stability check of PWDATA compared the wire with a 2-state copy of
+  the SETUP value, so an X or Z bit that never changed was reported as
+  "PWDATA changed during a write transfer" on every ACCESS cycle, next to
+  its `APB_MON/XZ_CHECK`. A bit that stays X or Z is no longer a change.
 - A reset in the requester's idle gap after a transfer (an item with
   `delay_until_next_trans` above 0) made the master driver drive the
   finished transfer a second time after the release, and the run then ended
@@ -45,6 +68,13 @@ breaks are called out explicitly in their changelog entry.
   a new SETUP or by IDLE, and PENABLE X on SETUP. Each is an expected
   `APB_MON` error; the read after it and the legal traffic after that
   must return the data of their own addresses.
+- `ovip_apb_undefined_data_lanes_test` and
+  `ovip_apb_undefined_data_lanes_no_pstrb_test`: writes that the test
+  drives on the wires with PSTRB 4'b0011 and an X, or a change, on PWDATA.
+  On the lanes with a LOW strobe both are clean by default and reported
+  with `check_undefined_data_lanes`; on a lane with a HIGH strobe, and on
+  every lane of agents with no PSTRB, they are always reported. An X that
+  stays must give `APB_MON/XZ_CHECK` and no `APB_MON/STABILITY`.
 
 ## [0.3.0] -- 2026-10-26
 

@@ -18,4 +18,5 @@ package ovip_apb_tests_pkg;
 	`include "ovip_apb_mid_test_reset_gap_test.sv"
 	`include "ovip_apb_idle_payload_test.sv"
 	`include "ovip_apb_fsm_violation_test.sv"
+	`include "ovip_apb_undefined_data_lanes_test.sv"
 endpackage : ovip_apb_tests_pkg

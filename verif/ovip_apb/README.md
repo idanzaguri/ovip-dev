@@ -77,6 +77,12 @@ PWRITE, PWDATA, PSTRB and PPROT while PSEL is LOW, at reset and after every
 transfer. APB gives them a meaning only while PSEL is HIGH, so a completer
 that takes one too early shows it. It is off by default.
 
+The monitor checks PWDATA for X/Z and for stability on the byte lanes whose
+PSTRB bit is HIGH, the lanes that must be valid in a write (spec Appendix
+A.1). An agent with `pstrb_en = 0` has every lane active. Set
+`cfg.check_undefined_data_lanes = 1` on an agent to make its monitor check
+every lane inside the data width, whatever PSTRB says. It is off by default.
+
 Bind the interface once per agent scope:
 
 ```systemverilog
