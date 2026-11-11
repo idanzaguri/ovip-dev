@@ -4,7 +4,7 @@
 // striped region, accesses that cross a map boundary, the word helpers, the
 // random fill, the compare, the refusal of a hole and of an overlapping
 // region, and the valid ranges every region puts on its sub-memory. Then the
-// corners: a boundary inside a memory word.
+// corners: a boundary inside a memory word, the top of the address space.
 
 // Swallows one message id (an error or a fatal) and counts it.
 class ovip_mem_space_catcher extends uvm_report_catcher;
@@ -276,6 +276,26 @@ class ovip_mem_space_test extends uvm_test;
 			end
 			uvm_report_cb::delete(null, catcher);
 			expect_ok(catcher.caught == 0, "no MEM/OUT_OF_RANGE on bytes inside the valid ranges");
+		end
+
+		// the top of the address space: a region that ends at 2^64 takes
+		// accesses and refuses a region that overlaps it, and an access that
+		// ends at 2^64 is still checked
+		begin
+			ovip_mem_space_catcher catcher = new("top", "MEM_SPACE/OVERLAP");
+			ovip_mem_space sp = cspace[2];
+			ovip_bytestream w = pattern(64'hFFFF_FFFF_FFFF_FFF0, 16), r;
+			int it = sp.add_sub(cmem[5]);
+			sp.add_region("top", 64'hFFFF_FFFF_FFFF_F000, 'h1000, it, 64'hFFFF_FFFF_FFFF_F000);
+			uvm_report_cb::add(null, catcher);
+			sp.add_region("bad", 64'hFFFF_FFFF_FFFF_F800, 'h100, it, 0);
+			uvm_report_cb::delete(null, catcher);
+			expect_ok(catcher.caught == 1 && sp.num_regions() == 1, "a region that overlaps one ending at 2^64 is refused");
+			sp.write_bytestream(64'hFFFF_FFFF_FFFF_FFF0, w);
+			r = sp.read_bytestream(64'hFFFF_FFFF_FFFF_FFF0, 16);
+			expect_ok(r == w, "the last 16 bytes of the address space read back");
+			expect_ok(cmem[5].is_valid(64'hFFFF_FFFF_FFFF_F000, 'h1000) && !cmem[5].is_valid(64'hFFFF_FFFF_FFFF_EFFF, 2), "the sub is valid up to 2^64 and not below its range");
+			expect_ok(!a.is_valid(64'hFFFF_FFFF_FFFF_FFFC, 4), "an access that ends at 2^64 outside every range is not valid");
 		end
 
 		`uvm_info("MEM_SPACE_TEST", $sformatf("%0d checks", checks), UVM_LOW)

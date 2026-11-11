@@ -308,22 +308,24 @@ endfunction : num_valid_ranges
 
 
 function bit ovip_mem::is_valid(addr_t addr, addr_t size = 1);
-	addr_t pos = addr;
+	addr_t done = 0;   // bytes of [addr, addr + size) found valid so far
 	if (valid_ranges.size() == 0) return 1;
-	while (pos < addr + size)
+	while (done < size)
 	begin
-		// the farthest end among the ranges holding `pos`; ranges may touch or overlap
+		// the longest run from `pos` among the ranges holding it; ranges may
+		// touch or overlap. Offsets only, no base + size: a range may end at
+		// the top of the address space, where that sum wraps to 0.
+		addr_t pos = addr + done;
 		addr_t best = 0;
-		bit found = 0;
 		foreach (valid_ranges[i])
 			if (pos >= valid_ranges[i].base && pos - valid_ranges[i].base < valid_ranges[i].size)
 			begin
-				addr_t e = valid_ranges[i].base + valid_ranges[i].size;
-				if (!found || e > best) best = e;
-				found = 1;
+				addr_t run = valid_ranges[i].size - (pos - valid_ranges[i].base);
+				if (run > best) best = run;
 			end
-		if (!found) return 0;
-		pos = best;
+		if (best == 0) return 0;
+		if (best > size - done) best = size - done;
+		done += best;
 	end
 	return 1;
 endfunction : is_valid

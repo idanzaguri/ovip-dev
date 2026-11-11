@@ -167,8 +167,11 @@ function bit ovip_mem_space::insert_region(region_t r);
 			`uvm_fatal("MEM_SPACE/BAD_REGION", $sformatf("region '%s': sub %0d does not exist (%0d subs)", r.name, r.subs[i], subs.size()))
 			return 0;
 		end
+	// offsets only, no base + size: a region may end at the top of the
+	// address space, where that sum wraps to 0
 	foreach (regions[i])
-		if (r.base < regions[i].base + regions[i].size && regions[i].base < r.base + r.size)
+		if ((r.base >= regions[i].base) ? (r.base - regions[i].base < regions[i].size)
+		                                : (regions[i].base - r.base < r.size))
 		begin
 			`uvm_fatal("MEM_SPACE/OVERLAP", $sformatf("region '%s' [0x%0h, 0x%0h) overlaps region '%s' [0x%0h, 0x%0h)",
 				r.name, r.base, r.base + r.size, regions[i].name, regions[i].base, regions[i].base + regions[i].size))

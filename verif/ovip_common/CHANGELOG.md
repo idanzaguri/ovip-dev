@@ -17,6 +17,11 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   The byte range is checked once now, as in `write_bytestream`. It showed
   with a valid range, an `ovip_mem_space` region or a stripe granule that
   is not a multiple of the 4-byte word.
+- `ovip_mem::is_valid` and the overlap check of `ovip_mem_space` added a
+  base to a size, which wraps to 0 for a range that ends at the top of the
+  64-bit address space. Every access to such a range was refused, an
+  access that ends at 2^64 passed with no check, and a region that
+  overlaps one ending there was accepted. Both compare offsets now.
 
 ## [0.5.0] -- 2026-10-26
 
