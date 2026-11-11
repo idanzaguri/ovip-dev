@@ -145,6 +145,13 @@ breaks are called out explicitly in their changelog entry.
   compilation unit had defined them. It includes the file now, as
   `ovip_axi_pkg.sv` does, and the filelist compiles with and without
   `-mfcu`.
+- `convert2string()` and `log_line()` of a snoop printed the unused AXI
+  fields (`OVIP_AXI_READ_TRANS, ID=0x0, ADDR=0x0, ...`) and neither the
+  snoop address nor ACPROT, and a reserved ACSNOOP printed as `Snoop:` with
+  no value. A snoop prints `ACADDR`, `ACPROT`, CRRESP and the number of CD
+  beats now, its `log_line()` keeps the columns of the table (`SN` in the
+  `dir` column), and a reserved code prints as `Snoop:Reserved(0100)`. The
+  `ACE_MON/SNOOP` lines of the monitor have the new format.
 
 ## [0.1.2] -- 2026-10-26
 

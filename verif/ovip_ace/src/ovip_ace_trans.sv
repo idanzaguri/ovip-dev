@@ -144,7 +144,7 @@ class ovip_ace_trans extends ovip_axi_trans;
 		if(direction == OVIP_ACE_SNOOP)
 		begin
 			ovip_ace_acsnoop_t ac;
-			ac = ovip_ace_acsnoop_t'(acsnoop_code);
+			if(!$cast(ac, acsnoop_code)) return $sformatf("Snoop:Reserved(%4b)", acsnoop_code);
 			return $sformatf("Snoop:%s", ac.name());
 		end
 		if(tr_type == OVIP_AXI_READ_TRANS)
@@ -179,8 +179,22 @@ class ovip_ace_trans extends ovip_axi_trans;
 		end
 	endfunction : transaction_name
 
+	// A snoop prints its AC, CR and CD fields. It has no AXI part.
 	virtual function string convert2string();
 		string s;
+		if(direction == OVIP_ACE_SNOOP)
+			return $sformatf("(%s) ACE %s, DIR=%s, ACADDR=0x%0x, ACPROT=0b%3b, CRRESP={WU=%0b,IS=%0b,PD=%0b,Err=%0b,DT=%0b}, CD_BEATS=%0d",
+				get_name(),
+				transaction_name(),
+				direction.name(),
+				snoop_addr,
+				acprot,
+				snoop_resp.was_unique,
+				snoop_resp.is_shared,
+				snoop_resp.pass_dirty,
+				snoop_resp.error,
+				snoop_resp.data_transfer,
+				snoop_data_beats.size());
 		s = super.convert2string();
 		s = $sformatf("%s | ACE %s, DIR=%s, DOMAIN=%s, BAR=%s",
 			s,
@@ -192,24 +206,21 @@ class ovip_ace_trans extends ovip_axi_trans;
 			s = $sformatf("%s, IS=%0b, PD=%0b", s, is_shared, pass_dirty);
 		if(direction == OVIP_ACE_INITIATING && tr_type == OVIP_AXI_WRITE_TRANS && awunique)
 			s = $sformatf("%s, AWUNIQUE", s);
-		if(direction == OVIP_ACE_SNOOP)
-			s = $sformatf("%s, CRRESP={WU=%0b,IS=%0b,PD=%0b,Err=%0b,DT=%0b}",
-				s,
-				snoop_resp.was_unique,
-				snoop_resp.is_shared,
-				snoop_resp.pass_dirty,
-				snoop_resp.error,
-				snoop_resp.data_transfer);
 		return s;
 	endfunction : convert2string
 
 
 	// Append the ACE coherency columns to the base per-transaction log line.
+	// A snoop fills the columns of the base line that it has (dir "SN", the
+	// snoop address, the number of CD beats) and leaves the others at "-".
 	virtual function string log_line();
-		string s = super.log_line();
+		string s;
 		if(direction == OVIP_ACE_SNOOP)
-			return $sformatf("%s | SNOOP %s CRRESP={IS=%0b,PD=%0b,DT=%0b}",
-				s, transaction_name(), snoop_resp.is_shared, snoop_resp.pass_dirty, snoop_resp.data_transfer);
+			return $sformatf("%-3s %-6s %-12s %-6d %-5s %-6s %-7s %-11s %-11s %-11s %-11s | SNOOP %s prot=%3b CRRESP={IS=%0b,PD=%0b,DT=%0b}",
+				"SN", "-", $sformatf("0x%08x", snoop_addr), snoop_data_beats.size(),
+				"-", "-", "-", "-", "-", "-", "-",
+				transaction_name(), acprot, snoop_resp.is_shared, snoop_resp.pass_dirty, snoop_resp.data_transfer);
+		s = super.log_line();
 		s = $sformatf("%s | %s dom=%s", s, transaction_name(), domain.name());
 		if(tr_type == OVIP_AXI_READ_TRANS)
 			s = $sformatf("%s IS=%0b PD=%0b", s, is_shared, pass_dirty);
