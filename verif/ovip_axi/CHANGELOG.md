@@ -240,6 +240,13 @@ breaks are called out explicitly in their changelog entry.
   A read with `read_size` 0 read one beat at address 0, and a write with
   empty `data` ended in UVM_FATAL (a burst with no data beats). Such a
   stream sends no burst now, and the sequence returns at once.
+- README "Address & Data Channels Timing Dependency": with
+  `DATA_START_EV_BEFORE_ADDR`, AWVALID rises `addr_phase_delay` cycles
+  after WVALID, and one cycle after it at the least, so 0 and 1 give the
+  same gap. The text did not say so, and the figure showed a gap of 3
+  cycles under the label `addr_phase_delay = 2`. Its label is 3 now, in
+  `wavedrom/data_start_ev_before_addr.json5` and in the `.svg`. The driver
+  is not changed.
 - README "Byte-Lane Alignment": with `auto_byte_lanes_alignment = 1` the
   user fills `strb_beats[i]` at bit 0, one bit per byte the beat carries,
   and the driver shifts it to the lane. The text said that the strobes are

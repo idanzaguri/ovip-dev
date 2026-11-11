@@ -221,7 +221,7 @@ The delay between the address phase and the first data beat can be controlled wi
 ![data_start_ev_addr_sampled](wavedrom/data_start_ev_addr_sampled.svg)
 
 3. **DATA_START_EV_BEFORE_ADDR**:
-   When `data_start_event = DATA_START_EV_BEFORE_ADDR`, `addr_phase_delay` sets the delay between driving the first data beat and the address phase driving.
+   When `data_start_event = DATA_START_EV_BEFORE_ADDR`, `addr_phase_delay` sets the delay between driving the first data beat and the address phase driving. AWVALID rises `addr_phase_delay` cycles after WVALID, and one cycle after it at the least: `addr_phase_delay` 0 and 1 both give a gap of one cycle. The figure shows `addr_phase_delay = 3`.
 
 ![data_start_ev_before_addr](wavedrom/data_start_ev_before_addr.svg)
 
