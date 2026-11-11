@@ -94,9 +94,10 @@ class ovip_axi_simple_wr_bursts_seq extends uvm_sequence#(ovip_axi_trans);
 					// fixing bad strb on first beat on case of unaligned access
 					// (for FIXED burst type it applys for all transfers)
 					// BTW, this sequence assume auto_byte_lanes_alignment
+					// The beat carries burst_size - addr%burst_size bytes, so it keeps that many strobe bits.
 					if((tr.strb_beats.size() == 1 || burst==OVIP_AXI_BURST_FIXED) && tr.addr%burst_size != 0)
 					begin
-						tr.strb_beats[$] >>= burst_size-(tr.addr%burst_size);
+						tr.strb_beats[$] >>= (tr.addr%burst_size);
 					end
 
 					if(tr.data_delay.size()==0 && min_initial_delay_between_beats != -1)

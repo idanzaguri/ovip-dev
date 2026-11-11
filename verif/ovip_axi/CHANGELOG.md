@@ -163,6 +163,23 @@ breaks are called out explicitly in their changelog entry.
   tag in the message ID. It also changes an undefined and a defined byte of
   a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
   at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
+### Fixed -- VIP
+
+- `ovip_axi_simple_wr_bursts_seq` kept the wrong number of strobe bits on a
+  beat that starts inside its size: the first beat of an unaligned burst,
+  and every beat of an unaligned FIXED burst. With the address `u` bytes
+  into the beat it kept `u` bits, and the beat carries `size - u` bytes. A
+  beat that starts above half its size drove WSTRB on lanes outside the
+  transfer (`AXI_MON/INVALID_WSTRB` on a narrow transfer), and one that
+  starts below half never strobed its upper bytes. It keeps `size - u`
+  bits now.
+
+### Added -- testbench
+
+- `ovip_axi_simple_bursts_seq_test`: unaligned writes of 2B, 4B and 8B
+  beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
+  offset below, at and above half the beat. It checks the strobes of the
+  short beats and the bytes in the memory.
 
 ### Changed -- testbench
 
