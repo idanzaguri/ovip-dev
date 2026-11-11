@@ -9,6 +9,14 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added -- VIP
+
+- On AXI3 the monitor checks WID. An X or Z on WID at a W handshake is
+  `AXI_MON/XZ_CHECK`, and a change of WID while WVALID waits for WREADY is
+  `AXI_MON/STABILITY_CHECK`. WID had neither check: an X on it was read as
+  ID 0, the beat went to a wrong write, and the errors that followed did not
+  name WID.
+
 ### Changed -- VIP
 
 - The four phase time stamps of `ovip_axi_trans` (`addr_phase_time`,
@@ -58,6 +66,9 @@ breaks are called out explicitly in their changelog entry.
   RRESP changes on a stalled beat that is not the last (one error per
   monitor), then a last beat that waits and changes nothing (no error).
   `ovip_axi_xz_test` expects the RRESP X/Z error on both beats of its read.
+- `ovip_axi_xz_test` runs on AXI3, where it ran on AXI4, and forces an X on
+  WID too. `ovip_axi_signal_stability_test` sets AXI3, which was its
+  default, and expects the WID change of its W block.
 - `ovip_mem_test`: on EDA Playground (the bundle's `eda_tb.sv` defines
   `OVIP_EDA_PLAYGROUND`) the write_bytestream benchmark runs rounds for 15 s
   of wall time instead of the 1000 rounds that ran past the site's runtime

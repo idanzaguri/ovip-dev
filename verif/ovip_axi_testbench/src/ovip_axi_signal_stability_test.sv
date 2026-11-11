@@ -20,6 +20,10 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 	function void build_phase(uvm_phase phase);
 		super.build_phase(phase);
 
+		// AXI3: WID is on the bus, and its stability is checked
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI3;
+		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI3;
+
 		master_cfg.addr_width   = 20; slave_cfg.addr_width   = 20;
 		master_cfg.wr_id_width  = 3;  slave_cfg.wr_id_width  = 3;
 		master_cfg.rd_id_width  = 3;  slave_cfg.rd_id_width  = 3;
@@ -124,6 +128,7 @@ class ovip_axi_signal_stability_test extends ovip_axi_base_test;
 		`uvm_info("TEST", "------------ STABILITY WRITE 2 ------------",UVM_LOW)
 		repeat(2)
 		begin
+			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal WID was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal WSTRB was changed before being sampled");
 			custom_report_server.expected_errors.push_back("AXI_MON.STABILITY_CHECK.*Signal WDATA was changed before being sampled");
 

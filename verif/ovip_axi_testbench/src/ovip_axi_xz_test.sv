@@ -15,10 +15,11 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 
 	function void build_phase(uvm_phase phase);
 		super.build_phase(phase);
-		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
+		// AXI3: WID is on the bus, and the X/Z check covers it
+		master_cfg.protocol_type = OVIP_PROTOCOL_AXI3;
 		master_cfg.bus_width = OVIP_AXI_BUS_WIDTH_8B;
 
-		slave_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
+		slave_cfg.protocol_type = OVIP_PROTOCOL_AXI3;
 		slave_cfg.bus_width = OVIP_AXI_BUS_WIDTH_8B;
 
 
@@ -111,6 +112,7 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 			assert(uvm_hdl_force($sformatf("tb.awlen[%0d]",master_cfg.len_width-ii), 1'bx));
 			assert(uvm_hdl_force($sformatf("tb.awsize[%0d]",master_cfg.size_width-ii), 1'bx));
 			assert(uvm_hdl_force($sformatf("tb.awuser[%0d]",master_cfg.awuser_width-ii), 1'bx));
+			assert(uvm_hdl_force($sformatf("tb.wid[%0d]",master_cfg.wr_id_width-ii), 1'bx));
 			assert(uvm_hdl_force($sformatf("tb.wdata[%0d]",master_cfg.bus_width*8-ii), 1'bx));
 			assert(uvm_hdl_force($sformatf("tb.wstrb[%0d]",master_cfg.bus_width-ii), 1'bx));
 			assert(uvm_hdl_force($sformatf("tb.wuser[%0d]",master_cfg.wuser_width-ii), 1'bx));
@@ -138,6 +140,7 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 				custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal AWUSER contains X's or Z's");
 				repeat(2)
 				begin
+					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal WID contains X's or Z's");
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal WDATA contains X's or Z's");
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal WSTRB contains X's or Z's");
 					custom_report_server.expected_errors.push_back("AXI_MON.XZ_CHECK.*Signal WUSER contains X's or Z's");
@@ -162,6 +165,7 @@ class ovip_axi_xz_test extends ovip_axi_base_test;
 			assert(uvm_hdl_release($sformatf("tb.awlen[%0d]",master_cfg.len_width-ii)));
 			assert(uvm_hdl_release($sformatf("tb.awsize[%0d]",master_cfg.size_width-ii)));
 			assert(uvm_hdl_release($sformatf("tb.awuser[%0d]",master_cfg.awuser_width-ii)));
+			assert(uvm_hdl_release($sformatf("tb.wid[%0d]",master_cfg.wr_id_width-ii)));
 			assert(uvm_hdl_release($sformatf("tb.wdata[%0d]",master_cfg.bus_width*8-ii)));
 			assert(uvm_hdl_release($sformatf("tb.wstrb[%0d]",master_cfg.bus_width-ii)));
 			assert(uvm_hdl_release($sformatf("tb.wuser[%0d]",master_cfg.wuser_width-ii)));

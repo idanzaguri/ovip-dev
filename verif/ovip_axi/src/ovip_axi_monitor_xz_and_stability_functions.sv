@@ -52,12 +52,15 @@ task ovip_axi_monitor::w_channel_signal_stability_check();
 		forever
 		begin
 			sample_write_data(sampling_array[cycle%2]);
+			// WID is an AXI3 signal that sample_write_data does not take
+			sampling_array[cycle%2].id = vif.monitor_cb.wid&WR_ID_MASK;
 			if(cycle++ != 0)
 			begin
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(data_beats[0], WDATA)
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(strb_beats[0], WSTRB)
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(got_last_beat, WLAST)
 				`OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(wuser, WUSER )
+				if(cfg.protocol_type == OVIP_PROTOCOL_AXI3) `OVIP_AXI_MON_SIGNAL_STABILITY_CHECK(id, WID)
 			end
 
 			if(!vif.monitor_cb.wvalid) begin `uvm_error({MESSAGE_TAG, "AXI_MON/STABILITY_CHECK"}, "WVALID was de-asserted before the transfer was sampled!") break; end
@@ -200,6 +203,8 @@ endfunction : check_xz_write_address
 
 
 function void ovip_axi_monitor::check_xz_write_data();
+	// WID is a pin on AXI3 only
+	if(cfg.protocol_type == OVIP_PROTOCOL_AXI3) `OVIP_AXI_MON_XZ_CHECK(wid&WR_ID_MASK, WID)
 	`OVIP_AXI_MON_XZ_CHECK(wdata&DATA_MASK , WDATA)
 	`OVIP_AXI_MON_XZ_CHECK(wstrb&STRB_MASK , WSTRB)
 	`OVIP_AXI_MON_XZ_CHECK(wuser&WUSER_MASK, WUSER)
