@@ -475,7 +475,7 @@ function void ovip_axi_monitor::check_data_phase(ovip_axi_trans tr);
 		string error_tag = (tr.tr_type == OVIP_AXI_WRITE_TRANS)? "AXI_MON/WR" : "AXI_MON/RD";
 		error_tag = {MESSAGE_TAG, error_tag};
 
-		if(tr.got_last_beat && num_beats < burst_len)
+		if(tr.got_last_beat && num_beats != burst_len)
 		begin
 			`uvm_error(error_tag, $sformatf("xLAST was asserted on transfer #%0d, but the address phase AxLEN indicates it should be on transfer #%0d.", num_beats, burst_len))
 			tr.monitor_error = 1;
@@ -791,15 +791,18 @@ task ovip_axi_monitor::waddr_phase_monitor();
 		// For data before address (DBA) scenarios, after receiving the address phase,
 		// we can then check all previously sampled data beats.
 		if(tr.burst_index != 0)
+		begin
 			check_wr_data_phase_post_address(tr);
+			// The beats so far against AWLEN: an early WLAST, or AWLEN+1 beats
+			// with no WLAST. More beats than AWLEN+1 were reported just above.
+			if(tr.burst_index <= tr.len + 1)
+				check_data_phase(tr);
+		end
 
 		outstanding_wr_trans[id].push_back(tr);
 
 		if(tr.got_last_beat)
-		begin
-			check_data_phase(tr);
 			close_wr_transaction(tr);
-		end
 
 		if(vif.monitor_cb.wvalid && vif.monitor_cb.wready) addr_data_wr_phases_sync_sm.put(1);
 	end

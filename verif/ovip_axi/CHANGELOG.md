@@ -62,6 +62,13 @@ breaks are called out explicitly in their changelog entry.
   reported as `AXI_MON/OUTSTANDING_EXCEED` with 4294967295 writes. The
   message of the total limit prints `num_outstanding_transactions`, where
   it printed `num_outstanding_rd_transactions`.
+- The monitor reports a burst with one beat too many in every order of the
+  phases. An xLAST after beat AxLEN+1 was not reported, and the beats of a
+  write whose data starts before its address were counted at the AW only
+  when WLAST had come. Such a write with AWLEN+1 beats and no WLAST, then
+  one more beat with WLAST, passed. Now the AW reports "Missing xLAST" and
+  the late beat reports "xLAST was asserted on transfer #N", for a write
+  and for a read.
 - Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,

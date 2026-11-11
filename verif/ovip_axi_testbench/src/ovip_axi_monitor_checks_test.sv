@@ -314,22 +314,36 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		slave_cfg.num_outstanding_rd_transactions  = 0;
 	endtask : scen_outstanding_count
 
-	// A write and a read with one beat more than AxLEN+1, the address first:
-	// xLAST is missing on the beat where AxLEN puts it, and the message
-	// names AxLEN with its value.
+	// A write and a read with one beat more than AxLEN+1. xLAST is missing on
+	// the beat where AxLEN puts it, and comes one beat late: two errors, and
+	// the first names AxLEN with its value. The same for a write whose data
+	// starts before its address: there the first error comes at the AW.
 	task scen_beat_count();
+		// the address first
 		expect_error("AXI_MON/WR\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/WR\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
 		aw(1, 'h100, 1);
 		w(1, 'h1, 'hFF, 0);
 		w(1, 'h2, 'hFF, 0);
 		w(1, 'h3, 'hFF, 1);
 		b(1);
 		expect_error("AXI_MON/RD\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/RD\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
 		ar(2, 'h100, 1);
 		r(2, 'h1, 0);
 		r(2, 'h2, 0);
 		r(2, 'h3, 1);
-		scenario_end("beat count");
+		scenario_end("beat count, the address first");
+
+		// data before address: two beats, the AW with an AWLEN of 1, a third beat with WLAST
+		expect_error("AXI_MON/WR\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/WR\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
+		w(1, 'h1, 'hFF, 0);
+		w(1, 'h2, 'hFF, 0);
+		aw(1, 'h100, 1);
+		w(1, 'h3, 'hFF, 1);
+		b(1);
+		scenario_end("beat count, data before address");
 	endtask : scen_beat_count
 
 	// What is left on the bus when the test ends: a read with no data, a
