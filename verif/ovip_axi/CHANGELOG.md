@@ -100,8 +100,8 @@ breaks are called out explicitly in their changelog entry.
 ### Added -- testbench
 
 - `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
-  in `log_line()`, and the lines of a master's log file carry their five
-  times in that form and in order.
+  in `log_line()`, and the lines that a master's logger writes carry their
+  five times in that form and in order.
 - `ovip_axi_monitor_checks_test`: scripted traffic on two passive agents
   with the tags `M` and `S`, for the checks of the monitor that the VIP's
   own drivers do not reach. Every expected error names its monitor by the
