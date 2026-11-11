@@ -43,6 +43,7 @@ ovip_axi_rresp_per_beat_test
 ovip_axi_signal_stability_test
 ovip_axi_simple_timing_test
 ovip_axi_slave_out_of_range_test
+ovip_axi_trans_log_test
 ovip_axi_unstrobed_wdata_test
 ovip_axi_unused_rdata_no_auto_align_test
 ovip_axi_unused_rdata_test

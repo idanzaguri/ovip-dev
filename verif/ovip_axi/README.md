@@ -320,6 +320,11 @@ end_time    agent     dir id     addr         beats  size  burst  resp    addr@ 
 27.500ns    master0   WR  0x0    0x00000000   1      4B    INCR   OKAY    4.500ns     4.500ns     4.500ns     27.500ns
 ```
 
+The times are in ns with three decimals, whatever `$timeformat` the bench
+sets. They are the `realtime` fields `addr_phase_time`,
+`data_phase_begin_time`, `data_phase_time` and `resp_phase_time` of
+`ovip_axi_trans`, which the monitor fills on every item.
+
 Example wiring in a test:
 
 ```systemverilog

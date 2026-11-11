@@ -42,11 +42,12 @@ class ovip_axi_trans extends uvm_sequence_item;
 	// It disables some checks performed before driving the transaction.
 	bit trust_me_i_am_an_engineer;
 
-	// All times are captured at sampling (i.e., valid && ready).
-	time addr_phase_time;
-	time data_phase_begin_time;
-	time data_phase_time;
-	time resp_phase_time;
+	// All times are captured at sampling (i.e., valid && ready), from $realtime:
+	// in ns, the time unit of ovip_axi_pkg, with the fraction of a ns.
+	realtime addr_phase_time;
+	realtime data_phase_begin_time;
+	realtime data_phase_time;
+	realtime resp_phase_time;
 
 
 	//
@@ -337,7 +338,7 @@ class ovip_axi_trans extends uvm_sequence_item;
 	// One compact, fixed-column line for the transaction log file (see
 	// ovip_axi_trans_logger). The four trailing columns are the phase
 	// timestamps (address / first data beat / last data beat / response),
-	// formatted with %t so they honour the logger's $timeformat. Subclasses
+	// in ns with three decimals (17.500ns), whatever $timeformat is. Subclasses
 	// (e.g. ovip_ace_trans) call super and append their own columns.
 	virtual function string log_line();
 		string dir_s = (tr_type == OVIP_AXI_WRITE_TRANS) ? "WR" : "RD";
@@ -365,8 +366,8 @@ class ovip_axi_trans extends uvm_sequence_item;
 			return $sformatf("%-3s %-6s %-12s %-6d %-5s %-6s %-7s %-11s %-11s %-11s %-11s beats=%s",
 				dir_s, $sformatf("0x%0x", id), $sformatf("0x%08x", addr), len + 1,
 				$sformatf("%0dB", 1 << size), burst_s, resp_s,
-				$sformatf("%0t", addr_phase_time), $sformatf("%0t", data_phase_begin_time),
-				$sformatf("%0t", data_phase_time), $sformatf("%0t", resp_phase_time), beats);
+				$sformatf("%0.3fns", addr_phase_time), $sformatf("%0.3fns", data_phase_begin_time),
+				$sformatf("%0.3fns", data_phase_time), $sformatf("%0.3fns", resp_phase_time), beats);
 		end
 		return $sformatf("%-3s %-6s %-12s %-6d %-5s %-6s %-7s %-11s %-11s %-11s %-11s",
 			dir_s,
@@ -376,10 +377,10 @@ class ovip_axi_trans extends uvm_sequence_item;
 			$sformatf("%0dB", 1 << size),
 			burst_s,
 			resp_s,
-			$sformatf("%0t", addr_phase_time),
-			$sformatf("%0t", data_phase_begin_time),
-			$sformatf("%0t", data_phase_time),
-			$sformatf("%0t", resp_phase_time));
+			$sformatf("%0.3fns", addr_phase_time),
+			$sformatf("%0.3fns", data_phase_begin_time),
+			$sformatf("%0.3fns", data_phase_time),
+			$sformatf("%0.3fns", resp_phase_time));
 	endfunction : log_line
 
 	// Header row whose columns line up with log_line(). Subclasses append theirs.

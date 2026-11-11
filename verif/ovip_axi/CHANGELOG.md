@@ -9,6 +9,28 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Changed -- VIP
+
+- The four phase time stamps of `ovip_axi_trans` (`addr_phase_time`,
+  `data_phase_begin_time`, `data_phase_time`, `resp_phase_time`) are
+  `realtime` and the monitor fills them from `$realtime`. They were `time`,
+  filled from `$time`, which rounds to a whole ns in `ovip_axi_pkg`: on a
+  clock whose edges fall on half a ns every stamp was 0.5 ns late, and the
+  transaction log showed 9.000ns for a transfer at 8.500ns. Code that copies
+  a stamp into a `time` variable still gets the rounded value. Declare the
+  variable `realtime` to keep the fraction.
+- The transaction log prints its times in ns with three decimals
+  (`17.500ns`) by itself, and `ovip_axi_trans_logger` no longer calls
+  `$timeformat(-9, 3, "ns", 0)`. An agent with `enable_trans_log` changed
+  the `%t` format of the whole simulation before. A bench that relied on it
+  calls `$timeformat` itself.
+
+### Added -- testbench
+
+- `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
+  in `log_line()`, and the lines of a master's log file carry their five
+  times in that form and in order.
+
 ### Changed -- testbench
 
 - `ovip_mem_test`: on EDA Playground (the bundle's `eda_tb.sv` defines

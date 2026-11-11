@@ -532,7 +532,7 @@ function void ovip_axi_monitor::sample_write_data(ovip_axi_trans tr);
 	tr.data_beats[tr.burst_index] = wdata;
 	tr.strb_beats[tr.burst_index] = wstrb;
 
-	if(tr.burst_index == 0) tr.data_phase_begin_time = $time; // first W beat
+	if(tr.burst_index == 0) tr.data_phase_begin_time = $realtime; // first W beat
 
 	// Check strobes and handle automatic byte lane alignment.
 	// This is relevant for all beats in the case of narrow transfers,
@@ -557,7 +557,7 @@ function void ovip_axi_monitor::sample_write_data(ovip_axi_trans tr);
 
 	tr.wuser = vif.monitor_cb.wuser&WUSER_MASK;
 	tr.got_last_beat = (vif.monitor_cb.wlast || cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE);
-	if(tr.got_last_beat) tr.data_phase_time = $time; // last W beat
+	if(tr.got_last_beat) tr.data_phase_time = $realtime; // last W beat
 endfunction : sample_write_data
 
 
@@ -565,7 +565,7 @@ function void ovip_axi_monitor::sample_write_response(ovip_axi_trans tr);
 	tr.id    = vif.monitor_cb.bid&WR_ID_MASK;
 	tr.resp  = ovip_axi_resp_t'(vif.monitor_cb.bresp);
 	tr.buser = vif.monitor_cb.buser&BUSER_MASK;
-	tr.resp_phase_time = $time; // B response
+	tr.resp_phase_time = $realtime; // B response
 	tr.transaction_finished = 1;
 	tr.completed_ev.trigger();
 endfunction : sample_write_response
@@ -606,7 +606,7 @@ function void ovip_axi_monitor::sample_read_data(ovip_axi_trans tr);
 			rdata >>= tr.transfer_starting_byte_lane[tr.burst_index]*8;
 	tr.data_beats[tr.burst_index] = rdata;
 
-	if(tr.burst_index == 0) tr.data_phase_begin_time = $time; // first R beat
+	if(tr.burst_index == 0) tr.data_phase_begin_time = $realtime; // first R beat
 
 	tr.id = vif.monitor_cb.rid&RD_ID_MASK;
 
@@ -619,8 +619,8 @@ function void ovip_axi_monitor::sample_read_data(ovip_axi_trans tr);
 
 	if(tr.got_last_beat)
 	begin
-		tr.data_phase_time = $time; // last R beat
-		tr.resp_phase_time = $time; // read response rides the last beat
+		tr.data_phase_time = $realtime; // last R beat
+		tr.resp_phase_time = $realtime; // read response rides the last beat
 	end
 
 	// optional signals
@@ -777,7 +777,7 @@ task ovip_axi_monitor::waddr_phase_monitor();
 		check_xz_write_address();
 		sample_write_address(tr);
 		check_address_phase(tr);
-		tr.addr_phase_time = $time;
+		tr.addr_phase_time = $realtime;
 		tr.valid_address_phase = 1;
 		tr.is_narrow_transfer = (2**tr.size != int'(cfg.bus_width));
 		//if(cfg.auto_byte_lanes_alignment)
@@ -943,7 +943,7 @@ task ovip_axi_monitor::raddr_phase_monitor();
 
 		rd_address_phase_order.push_back(tr.id);
 
-		tr.addr_phase_time = $time;
+		tr.addr_phase_time = $realtime;
 		tr.valid_address_phase = 1;
 
 		tr.is_narrow_transfer = (2**tr.size != int'(cfg.bus_width));
