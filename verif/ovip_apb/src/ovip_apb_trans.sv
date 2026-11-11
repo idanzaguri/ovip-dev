@@ -169,7 +169,7 @@ class ovip_apb_trans extends uvm_sequence_item;
 
 
 	virtual function string log_line();
-		return $sformatf("%-5s %-10s %-10s %-4s %-4s %-6s %-50d %-11s",
+		return $sformatf("%-5s %-10s %-10s %-4s %-4s %-6s %-5d %-11s",
 			write ? "WR" : "RD",
 			$sformatf("%0h", addr),
 			$sformatf("%0h", write ? wdata : rdata),

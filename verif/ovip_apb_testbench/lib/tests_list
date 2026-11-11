@@ -11,6 +11,7 @@ ovip_apb_slave_seq_knobs_test
 ovip_apb_slave_seq_no_pre_body_test
 ovip_apb_smoke_test
 ovip_apb_strobe_test
+ovip_apb_trans_log_test
 ovip_apb_undefined_data_lanes_no_pstrb_test
 ovip_apb_undefined_data_lanes_test
 ovip_apb_wait_states_test

@@ -104,6 +104,10 @@ breaks are called out explicitly in their changelog entry.
   sequence checked the `data_width` bytes of the transfer and then
   accessed the whole memory word. It reads and writes those bytes only
   now, with `read_bytestream` and `write_bytestream`.
+- The transaction log (`cfg.enable_trans_log`, TABLE format) wrote its
+  waits column 50 characters wide, against 5 in the header, so every
+  `setup_time` stood 45 characters to the right of its name. The column
+  is 5 wide now.
 
 ### Added -- testbench
 
@@ -141,6 +145,9 @@ breaks are called out explicitly in their changelog entry.
   have no wait state. `ovip_apb_slave_seq_no_pre_body_test`: the sequence
   started with `call_pre_post = 0` and its knobs left alone; every
   transfer must have 2 wait states and the read-backs their own data.
+- `ovip_apb_trans_log_test`: both agents with `enable_trans_log`. The test
+  reads the two log files back: the header and one line per transfer, and
+  on every line the waits and setup_time columns under their names.
 
 ## [0.3.0] -- 2026-10-26
 
