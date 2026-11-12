@@ -9,6 +9,8 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+## [0.4.0] -- 2026-11-12
+
 ### Added -- VIP
 
 - `check_undefined_data_lanes` in `ovip_apb_agent_config`, 0 by default.

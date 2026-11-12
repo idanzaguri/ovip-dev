@@ -9,6 +9,8 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+## [0.6.0] -- 2026-11-12
+
 ### Added -- VIP
 
 - On AXI4 the monitor reports a reserved AxCACHE value, one that Table A4-5

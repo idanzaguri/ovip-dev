@@ -8,6 +8,8 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.5.1] -- 2026-11-12
+
 ### Fixed
 
 - `ovip_mem::read_bytestream` read each word through `read()`, which checks

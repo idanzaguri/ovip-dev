@@ -9,6 +9,8 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+## [0.2.0] -- 2026-11-12
+
 ### Changed
 
 - `ovip_ace_monitor` reports in `report_phase` every completed read that got
