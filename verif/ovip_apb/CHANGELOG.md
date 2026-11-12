@@ -58,6 +58,9 @@ breaks are called out explicitly in their changelog entry.
   read the cfg. With the two different, a completer ended at build in
   "Cannot connect to null port handle". Set `cfg.is_active`: an
   `is_active` in the config DB is no longer used.
+- CONTRIBUTING.md has a "Known gaps" section: a reset in the time step in
+  which a sequence calls `start_item` can end in "Get_next_item called
+  twice".
 
 ### Fixed -- VIP
 

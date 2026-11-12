@@ -54,12 +54,25 @@ The following are open and welcome as contributions:
   (3) check every check signal in the monitor when `parity_en` is set; (4)
   add a regression test with correct parity and with a flipped bit (the
   latter absorbed via expected_errors).
+- **Interleaved packets from the transmitter.** The master driver sends
+  each `ovip_axi_stream_trans` as one whole packet, so the transfers of
+  packets with a different TID or TDEST never interleave on the wire. The
+  monitor already keeps one open packet per TID and TDEST pair (spec
+  section 2.7), so only the driver side is missing.
 - **Functional coverage groups** on TID/TDEST distribution, TLAST cadence,
   null/position byte frequency, TREADY back-pressure profiles, etc.
 - **UVM transaction recording** (`accept_tr` / `begin_tr` / `end_tr`) so
   packets show up as labeled streams in waveform databases.
 - **UVM callbacks** on the monitor and drivers for users who need
   injection hooks.
+
+## Known gaps
+
+- **A reset in the time step of a `start_item`.** When a reset kills the
+  master driver while it waits in `get_next_item`, in the same time step in
+  which a sequence calls `start_item`, the next `get_next_item` can end in
+  the UVM error "Get_next_item called twice". It was found by reading
+  `src/ovip_axi_stream_master_driver.sv`; no test hits it.
 
 ## Reporting issues
 

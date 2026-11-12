@@ -115,6 +115,8 @@ breaks are called out explicitly in their changelog entry.
   (`AXI_SB/UNEXPECTED`) at `check_phase`, where it reported it on arrival.
   See the fix below. What to do: nothing, unless a bench relied on the
   time of that message.
+- CONTRIBUTING.md lists four more wanted features: exclusive access, AXI3
+  locked access, WUSER and RUSER per beat, and the low-power interface.
 
 ### Fixed -- VIP
 

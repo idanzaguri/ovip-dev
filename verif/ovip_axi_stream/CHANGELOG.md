@@ -76,6 +76,10 @@ breaks are called out explicitly in their changelog entry.
   a pattern set there never reached the receiver. The README named it as a
   third route to set a TREADY pattern. Use `cfg.default_tready_pattern` or
   `put_tready_pattern` of the receiver's slave driver.
+- CONTRIBUTING.md lists interleaved packets from the transmitter as a
+  wanted feature, and has a "Known gaps" section: a reset in the time step
+  in which a sequence calls `start_item` can end in "Get_next_item called
+  twice".
 
 ### Fixed -- VIP
 

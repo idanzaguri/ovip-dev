@@ -100,5 +100,18 @@ A few open items that are well-scoped for a new contributor:
      WVALID"). It exposes a master that waits for AWREADY before WVALID:
      FV-3's slave NIs, and OVIP's own `DATA_START_EV_ADDR_SAMPLED`. Such a
      master hangs, so a watchdog or the transaction timeout reports it.
+- **Exclusive access.** `axlock` is driven and sampled, and
+  `OVIP_AXI_RESP_EXOKAY` is a response value, but nothing pairs an
+  exclusive read with its exclusive write: the slave has no exclusive
+  monitor.
+- **AXI3 locked access.** AxLOCK is one bit on `ovip_axi_agent_if` and in
+  `ovip_axi_trans` (`axlock`), as in AXI4. On AXI3 it has two bits, so a
+  locked access (AxLOCK = 2'b10) can not be driven or seen.
+- **WUSER and RUSER per beat.** `ovip_axi_trans` has one `wuser` and one
+  `ruser` for the whole burst: the drivers put the same value on every
+  beat, and the monitor keeps one value.
+- **The low-power interface** (CSYSREQ, CSYSACK, CACTIVE) is not on
+  `ovip_axi_agent_if`.
+
 See [CHANGELOG.md](CHANGELOG.md) "Known limitations" for the full list of
 gaps tracked against this release.
