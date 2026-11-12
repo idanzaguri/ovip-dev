@@ -132,6 +132,16 @@ breaks are called out explicitly in their changelog entry.
   `uvm_do` macros do for a child sequence: the first request then hit a
   null handle. A subclass whose `body()` does not call `super.body()` and
   that is started this way calls `setup_mem_backing()` itself.
+- `ovip_axi_base_slave_sequence` serves a request at the edge of a valid
+  range that starts or ends inside a 4-byte memory word. `request_in_range`
+  tests the bytes of the burst and found it in range, and the write and
+  the read then went through `ovip_mem::write()` and `read()`, which refuse
+  a word that is partly outside: the request was answered OKAY, the write
+  was dropped, the read returned 0, and the memory reported
+  `MEM/OUT_OF_RANGE`. Such a word now goes byte by byte through the
+  bytestream functions of the memory, in the new `write_word_to_mem()` and
+  `read_word_from_mem()`. A word that is all valid goes through `write()`
+  and `read()` as before.
 - Two message texts of the monitor. `AXI_MON/AWLEN_MISMATCH` printed one
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,
@@ -176,6 +186,9 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_signal_stability_test` expects the `AXI_MON/BRESP` and
   `AXI_MON/RDATA` error of its B block and of its second R block, which
   raise BVALID and RVALID with no write and no read.
+- `ovip_axi_slave_out_of_range_test` gives its memory a second range,
+  [0x1001, 0x1102), and writes and reads its first byte, its last byte and
+  its last two bytes. The bytes next to it are refused.
 - `ovip_axi_bad_dba_test` and `ovip_axi_data_before_address_test` expect
   the real transfer count in the `AXI_MON/AWLEN_MISMATCH` text (11 and 10,
   where they expected 10 and 9).

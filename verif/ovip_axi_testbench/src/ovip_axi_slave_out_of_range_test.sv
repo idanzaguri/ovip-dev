@@ -3,6 +3,26 @@
 // trips; a write and a read outside, and a write that runs past the end,
 // come back SLVERR with the memory untouched and a read of zeros. The report
 // SLAVE_SEQ/OUT_OF_RANGE fires once per refused request when the knob is on.
+// The memory also owns [0x1001, 0x1102), a range that starts and ends inside
+// a 4-byte memory word: a narrow access to its first and to its last bytes
+// is OKAY and the data round trips, and the bytes next to it are refused.
+
+// Sends the items it was given and waits for their responses.
+class ovip_axi_slave_out_of_range_items_seq extends ovip_axi_base_master_sequence;
+	ovip_axi_trans items[$];
+
+	`uvm_object_utils(ovip_axi_slave_out_of_range_items_seq)
+
+	function new(string name = "ovip_axi_slave_out_of_range_items_seq");
+		super.new(name);
+	endfunction
+
+	virtual task body();
+		foreach(items[ii]) send(items[ii]);
+		wait_for_responses();
+	endtask : body
+endclass : ovip_axi_slave_out_of_range_items_seq
+
 
 class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 	`uvm_component_utils(ovip_axi_slave_out_of_range_test)
@@ -18,6 +38,7 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 		slave_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
 		slave_cfg.bus_width = OVIP_AXI_BUS_WIDTH_8B;
 		mem.add_valid_range('h0, 'h800);           // the slave owns [0, 0x800)
+		mem.add_valid_range('h1001, 'h101);        // and [0x1001, 0x1102), which starts and ends inside a memory word
 		slave_seq.wr_mem_update_on_bresp = 0;      // commit at WLAST, so the read-back right after B sees the data
 	endfunction : build_phase
 
@@ -38,6 +59,45 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 		seq.start(master_agent.sqr);
 		tr = seq.tr_pool[0];
 	endtask
+
+	// One access of a single beat of `size` at `addr`, with every strobe of
+	// the beat high. A write sends `wdata`. The item comes back in `tr`.
+	task one_beat(ovip_axi_transaction_type_t tr_type, ovip_axi_addr_t addr, ovip_axi_size_t size, ovip_axi_data_t wdata, output ovip_axi_trans tr);
+		ovip_axi_slave_out_of_range_items_seq seq = ovip_axi_slave_out_of_range_items_seq::type_id::create("one_beat");
+		tr = ovip_axi_trans::type_id::create("one_beat_tr");
+		tr.tr_type = tr_type;
+		tr.addr    = addr;
+		tr.len     = 0;
+		tr.size    = size;
+		tr.burst   = OVIP_AXI_BURST_INCR;
+		if(tr_type == OVIP_AXI_WRITE_TRANS)
+		begin
+			tr.data_beats.push_back(wdata);
+			tr.strb_beats.push_back((1 << (1 << size)) - 1);
+		end
+		seq.items.push_back(tr);
+		seq.start(master_agent.sqr);
+	endtask : one_beat
+
+	// A write of one beat and its read-back, both OKAY, and the data the same.
+	task write_and_read_back(ovip_axi_addr_t addr, ovip_axi_size_t size, ovip_axi_data_t wdata);
+		ovip_axi_trans wr, rd;
+		one_beat(OVIP_AXI_WRITE_TRANS, addr, size, wdata, wr);
+		one_beat(OVIP_AXI_READ_TRANS,  addr, size, 0,     rd);
+		if(wr.resp != OVIP_AXI_RESP_OKAY || rd.resp != OVIP_AXI_RESP_OKAY)
+			`uvm_error("RANGE", $sformatf("%s access at 0x%0h inside the range: the write answered %s and the read %s", size.name(), addr, wr.resp.name(), rd.resp.name()))
+		else if(rd.data_beats[0] != wdata)
+			`uvm_error("RANGE", $sformatf("%s access at 0x%0h inside the range: read 0x%0h, wrote 0x%0h", size.name(), addr, rd.data_beats[0], wdata))
+	endtask : write_and_read_back
+
+	// A write and a read of one beat that are refused: SLVERR.
+	task refused(ovip_axi_addr_t addr, ovip_axi_size_t size);
+		ovip_axi_trans wr, rd;
+		one_beat(OVIP_AXI_WRITE_TRANS, addr, size, 'h5A, wr);
+		one_beat(OVIP_AXI_READ_TRANS,  addr, size, 0,    rd);
+		if(wr.resp != OVIP_AXI_RESP_SLVERR || rd.resp != OVIP_AXI_RESP_SLVERR)
+			`uvm_error("RANGE", $sformatf("%s access at 0x%0h outside the range: the write answered %s and the read %s, expected SLVERR", size.name(), addr, wr.resp.name(), rd.resp.name()))
+	endtask : refused
 
 	task main_phase(uvm_phase phase);
 		ovip_axi_trans wr, rd;
@@ -73,6 +133,23 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 		if(wr.resp != OVIP_AXI_RESP_SLVERR) `uvm_error("RANGE", $sformatf("write past the end answered %s, expected SLVERR", wr.resp.name()))
 		if(mem.line_exists('h7F0)) `uvm_error("RANGE", "the write past the end touched the memory")
 
+		// The range [0x1001, 0x1102) starts and ends inside a memory word. Its
+		// first byte, its last byte and its last two bytes are written and
+		// read back, with no MEM/OUT_OF_RANGE from the memory. The byte
+		// before it, the byte after it, and four bytes that run past its end
+		// are refused.
+		write_and_read_back('h1001, OVIP_AXI_SIZE_1B, 'hCD);
+		write_and_read_back('h1101, OVIP_AXI_SIZE_1B, 'hAB);
+		write_and_read_back('h1100, OVIP_AXI_SIZE_2B, 'hBEEF);
+		begin
+			ovip_bytestream got = mem.read_bytestream('h1100, 2);
+			if(got[0] != 8'hEF || got[1] != 8'hBE)
+				`uvm_error("RANGE", $sformatf("the memory holds 0x%02h 0x%02h at 0x1100, expected 0xef 0xbe", got[0], got[1]))
+		end
+		refused('h1000, OVIP_AXI_SIZE_1B);
+		refused('h1102, OVIP_AXI_SIZE_1B);
+		refused('h1100, OVIP_AXI_SIZE_4B);
+
 		// the report, once per refused request, when the knob is on
 		slave_seq.report_out_of_range = 1;
 		uvm_report_cb::add(null, catcher);
@@ -82,7 +159,7 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 		if(catcher.caught != 2) `uvm_error("RANGE", $sformatf("expected 2 SLAVE_SEQ/OUT_OF_RANGE reports, got %0d", catcher.caught))
 		if(wr.resp != OVIP_AXI_RESP_SLVERR || rd.resp != OVIP_AXI_RESP_SLVERR) `uvm_error("RANGE", "a reported request was not answered SLVERR")
 
-		`uvm_info("RANGE", "slave out-of-range: inside OKAY with round trip, outside and past the end SLVERR with memory untouched, reports counted", UVM_LOW)
+		`uvm_info("RANGE", "slave out-of-range: inside OKAY with round trip, outside and past the end SLVERR with memory untouched, a range that ends inside a memory word served byte by byte, reports counted", UVM_LOW)
 		phase.drop_objection(this);
 	endtask : main_phase
 endclass : ovip_axi_slave_out_of_range_test

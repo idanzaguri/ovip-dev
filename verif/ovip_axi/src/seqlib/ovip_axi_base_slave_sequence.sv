@@ -133,6 +133,40 @@ class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 		setup_mem_backing();
 	endtask : pre_body
 	
+	// One memory word, to and from `mem`. request_in_range() tests the bytes
+	// of the burst, and ovip_mem::write() and read() act on a whole word. A
+	// valid range of the memory may start or end inside a word. Such a word
+	// goes byte by byte through the bytestream functions of the memory, which
+	// test bytes: a write takes its strobed bytes, a read the valid bytes of
+	// the word (the others read as zero and are not part of the burst).
+	virtual function void write_word_to_mem(ovip_axi_addr_t addr, ovip_axi_data_t data, ovip_axi_strb_t strb);
+		ovip_bytestream one_byte;
+		if(mem.is_valid(addr, memory_word_size))
+		begin
+			mem.write(addr, data, strb);
+			return;
+		end
+		for(int ii = 0; ii < memory_word_size; ii++)
+			if(strb[ii])
+			begin
+				one_byte = {data[ii*8 +: 8]};
+				mem.write_bytestream(addr + ii, one_byte);
+			end
+	endfunction : write_word_to_mem
+
+	virtual function ovip_axi_data_t read_word_from_mem(ovip_axi_addr_t addr);
+		ovip_axi_data_t data = '0;
+		ovip_bytestream one_byte;
+		if(mem.is_valid(addr, memory_word_size)) return mem.read(addr);
+		for(int ii = 0; ii < memory_word_size; ii++)
+			if(mem.is_valid(addr + ii))
+			begin
+				one_byte = mem.read_bytestream(addr + ii, 1);
+				data[ii*8 +: 8] = one_byte[0];
+			end
+		return data;
+	endfunction : read_word_from_mem
+
 	function void write_incr_burst_transaction_to_mem(ovip_axi_trans tr);
 		int burst_size = 1<<tr.size;
 		virt_mem_trans.addr = tr.addr - (tr.addr % memory_word_size); // aligned address to memory sturcture
@@ -159,7 +193,7 @@ class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 
 		foreach(virt_mem_trans.data_beats[ii])
 		begin
-			mem.write(virt_mem_trans.addr, virt_mem_trans.data_beats[ii], virt_mem_trans.strb_beats[ii]);
+			write_word_to_mem(virt_mem_trans.addr, virt_mem_trans.data_beats[ii], virt_mem_trans.strb_beats[ii]);
 			if(tr.burst == OVIP_AXI_BURST_INCR)
 				virt_mem_trans.addr += memory_word_size;
 		end
@@ -317,7 +351,7 @@ class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 
 		for(int ii = 0; ii < num_memory_word_reads; ii++)
 		begin
-			virt_mem_trans.data_beats.push_back(mem.read(memory_addr));
+			virt_mem_trans.data_beats.push_back(read_word_from_mem(memory_addr));
 			memory_addr += memory_word_size;
 		end
 
