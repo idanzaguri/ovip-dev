@@ -289,6 +289,14 @@ breaks are called out explicitly in their changelog entry.
   say. The header of `ovip_axi_base_slave_sequence.sv` named a
   `uvm_fatal` for FIXED and WRAP bursts wider than a memory word, which
   the sequence does not have; the sentence is removed.
+- The example `03_axi3_write_interleaving` said that the slave monitor
+  enforces `wr_interleave_depth` and `wr_out_of_order_depth`. The monitor
+  checks that the first W beats follow the AW order (`AXI_MON/WDATA_OOO`)
+  and that the interleaving stays inside `wr_interleave_depth`
+  (`AXI_MON/INTERLEAVING_EXCEED`), and does not use
+  `wr_out_of_order_depth`. The README and the comment of the example say
+  that now, and the example no longer sets `wr_out_of_order_depth` on its
+  slave.
 
 ### Added -- testbench
 
