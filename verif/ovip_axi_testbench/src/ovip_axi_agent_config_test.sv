@@ -8,6 +8,9 @@
 //
 // AXI4-Lite bus width. AXI4-Lite has a data bus of 32 or 64 bits (spec
 // B1.1.2), so check_config() takes 4B and 8B and reports every other width.
+//
+// The agent's factory name. ovip_axi_agent is in the factory under its name,
+// so get_type_name() gives it and an override by name finds it.
 
 class ovip_axi_agent_config_test extends ovip_axi_base_test;
 
@@ -72,12 +75,19 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		end
 	endfunction : lite_bus_width
 
+	function void agent_factory_name();
+		uvm_factory factory = uvm_factory::get();
+		expect_ok(master_agent.get_type_name() == "ovip_axi_agent", {"the type name of the agent is ", master_agent.get_type_name()});
+		expect_ok(factory.find_wrapper_by_name("ovip_axi_agent") != null, "the factory has no type of the name ovip_axi_agent");
+	endfunction : agent_factory_name
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
 
 		defaults();
 		lite_bus_width();
+		agent_factory_name();
 
 		`uvm_info("CFG_TEST", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
 		phase.drop_objection(this);

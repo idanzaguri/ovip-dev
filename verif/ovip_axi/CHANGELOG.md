@@ -240,6 +240,11 @@ breaks are called out explicitly in their changelog entry.
   A read with `read_size` 0 read one beat at address 0, and a write with
   empty `data` ended in UVM_FATAL (a burst with no data beats). Such a
   stream sends no burst now, and the sequence returns at once.
+- `ovip_axi_agent` was registered with `uvm_component_param_utils`, the
+  macro for a class with parameters, which gives the factory no type name.
+  `get_type_name()` returned "uvm_agent", and a factory override or a
+  creation by the name `ovip_axi_agent` failed. It uses
+  `uvm_component_utils` now.
 - README "Address & Data Channels Timing Dependency": with
   `DATA_START_EV_BEFORE_ADDR`, AWVALID rises `addr_phase_delay` cycles
   after WVALID, and one cycle after it at the least, so 0 and 1 give the
@@ -302,7 +307,8 @@ breaks are called out explicitly in their changelog entry.
   unexpected item.
 - `ovip_axi_agent_config_test`: `check_config` on configs built by hand.
   A new config is AXI3 with the full interface, and an AXI4-Lite config is
-  taken with a 4B or 8B bus only.
+  taken with a 4B or 8B bus only. The agent has its type name in the
+  factory.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors
