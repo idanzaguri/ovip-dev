@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parents[4]
 KNOWN_WARNINGS = [
     r"Warning-\[TLRCE\]",      # VCS: repeat (size) in ovip_mem.sv, 64-bit count
     r"\*W,PRPASZ",             # xmsim probe-size notice on uvm_string_to_bits
+    r"Warning-\[LINX_KRNL\]",  # VCS: the Playground server's Linux kernel
 ]
 # Tests that hit the Playground runtime cap by design. None since ovip_mem_test
 # fits its benchmark to the cap (OVIP_EDA_PLAYGROUND); an interrupted run fails.

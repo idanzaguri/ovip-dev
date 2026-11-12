@@ -94,7 +94,7 @@ simulators. The runner posts every log to the server; finish with
 python3 .claude/skills/release/scripts/eda_summary.py --warnings
 ```
 
-Known noise is listed in the reference (VCS `TLRCE`, Xcelium `PRPASZ`). A
+Known noise is listed in the reference (VCS `TLRCE` and `LINX_KRNL`, Xcelium `PRPASZ`). A
 compile error, a UVM_ERROR or UVM_FATAL, an interrupted run, or a warning not
 on that list stops the release.
 

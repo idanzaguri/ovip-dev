@@ -1,8 +1,13 @@
 // In-page runner for OVIP bundles on EDA Playground.
 //
-// Inject this whole file with the Claude in Chrome javascript_tool on a
-// logged-in edaplayground.com tab (a fresh playground, no files added yet),
-// with scripts/eda_server.py running on http://127.0.0.1:8765. Then:
+// Inject it with the Claude in Chrome javascript_tool on a logged-in
+// edaplayground.com tab (a fresh playground, no files added yet), with
+// scripts/eda_server.py running on http://127.0.0.1:8765, which serves this
+// file at /eda_runner.js:
+//
+//   const src = await fetch('http://127.0.0.1:8765/eda_runner.js').then(r => r.text()); (0, eval)(src)
+//
+// Then:
 //
 //   await __ovip.setup('apb')          UVM 1.2, VCS with -debug_access+all,
 //                                      eda_bundle/apb/eda_tb.sv in testbench.sv
@@ -14,6 +19,8 @@
 //   __ovip.status()                    poll; running, current test, last results
 //   __ovip.go()                        clear the unsaved-changes guard and load
 //                                      a fresh playground for the next bundle
+//   __ovip.unguard()                   clear the guard only, before tabs_close_mcp
+//                                      (the guard makes the close time out)
 //
 // Every run's log is POSTed to the server as <bundle>_<sim>__<test>.txt and
 // the result list as results_<bundle>.txt; scripts/eda_summary.py reads them.
@@ -22,7 +29,17 @@
 (() => {
   const SERVER = 'http://127.0.0.1:8765';
   const SIM = { vcs: '1301', xcelium: '1501', questa: '1701' };   // #simulator values, 2026-10
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Chrome fires the chained timers of a hidden tab once a minute (intensive
+  // wake-up throttling), which made every run take 2 minutes. A dedicated
+  // worker's timers are not throttled that way.
+  const sleep = (() => {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])'], { type: 'text/javascript' })));
+      const wait = new Map(); let id = 0;
+      w.onmessage = e => { const r = wait.get(e.data); wait.delete(e.data); if (r) r(); };
+      return ms => new Promise(r => { id++; wait.set(id, r); w.postMessage([id, ms]); });
+    } catch (e) { return ms => new Promise(r => setTimeout(r, ms)); }
+  })();
   const san = s => String(s).replace(/=/g, '≡').replace(/&/g, '＆').replace(/;/g, '；');
 
   window.__ovip = {
@@ -139,10 +156,14 @@
       const bad = this.results.filter(r => (r.err !== undefined && r.err !== '0') || (r.fatal !== undefined && r.fatal !== '0') || r.compErr || r.interrupted || r.lost || !r.done).map(r => r.tag + ':' + r.name);
       return san(JSON.stringify({ running: this.running, current: this.current, n: this.results.length, bad, last: this.results.slice(-2) }));
     },
-    go(url) {
+    unguard() {
       window.onbeforeunload = null;
       jQuery(window).off('beforeunload');
       window.addEventListener('beforeunload', e => { e.stopImmediatePropagation(); }, true);
+      return 'guard cleared';
+    },
+    go(url) {
+      this.unguard();
       setTimeout(() => { location.href = url || 'https://www.edaplayground.com/'; }, 100);
       return 'navigating';
     },

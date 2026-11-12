@@ -6,7 +6,8 @@ http://127.0.0.1:8765 with a CORS header, so a page on edaplayground.com can
 fetch `<bundle>/eda_tb.sv` with fetch(). A POST to /log/<name> stores the
 request body as <logs>/<name>.txt: the in-page runner (eda_runner.js) posts
 every Playground log there, which keeps the logs greppable on disk and out of
-the Claude in Chrome tool output.
+the Claude in Chrome tool output. GET /eda_runner.js serves the runner from
+this directory, so the page can fetch and inject it.
 
 Usage:
     python3 .claude/skills/release/scripts/eda_server.py [bundle_dir] [logs_dir]
@@ -22,8 +23,10 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
-ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "eda_bundle"
-LOGS = Path(sys.argv[2]) if len(sys.argv) > 2 else REPO / "sim" / "eda_playground" / "logs"
+# resolved before the chdir below, so relative paths work too
+ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else REPO / "eda_bundle"
+LOGS = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else REPO / "sim" / "eda_playground" / "logs"
+RUNNER = Path(__file__).resolve().parent / "eda_runner.js"
 PORT = 8765
 
 LOGS.mkdir(parents=True, exist_ok=True)
@@ -38,6 +41,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Private-Network", "true")
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+    def do_GET(self):
+        if self.path == "/eda_runner.js":
+            body = RUNNER.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
 
     def do_OPTIONS(self):
         self.send_response(204)
