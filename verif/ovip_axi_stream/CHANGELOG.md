@@ -34,7 +34,6 @@ breaks are called out explicitly in their changelog entry.
   the beat waited, got `AXIS_MON/XZ_CHECK` or `AXIS_MON/STABILITY`,
   although that data is not valid (spec sections 2.5.2 and 2.9). Set
   `check_undefined_data_lanes = 1` to keep the checks on every lane.
-
 - The monitor reports `AXIS_MON/PKT_SCOPE` only when `continuous_packets`
   is 1 (spec section 3.3): for a transfer whose TID or TDEST differs from
   the transfer before it, when that one had TLAST LOW. Without the flag
@@ -69,6 +68,10 @@ breaks are called out explicitly in their changelog entry.
   of the package rounds to whole ns. Code that copies them into a `time`
   variable, or prints them with an integer format, has to use `realtime`
   and `%t` or `%f`.
+- CONTRIBUTING.md lists interleaved packets from the transmitter as a
+  wanted feature, and has a "Known gaps" section: a reset in the time step
+  in which a sequence calls `start_item` can end in "Get_next_item called
+  twice".
 
 ### Removed -- VIP
 
@@ -76,10 +79,6 @@ breaks are called out explicitly in their changelog entry.
   a pattern set there never reached the receiver. The README named it as a
   third route to set a TREADY pattern. Use `cfg.default_tready_pattern` or
   `put_tready_pattern` of the receiver's slave driver.
-- CONTRIBUTING.md lists interleaved packets from the transmitter as a
-  wanted feature, and has a "Known gaps" section: a reset in the time step
-  in which a sequence calls `start_item` can end in "Get_next_item called
-  twice".
 
 ### Fixed -- VIP
 

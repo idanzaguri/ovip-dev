@@ -28,6 +28,16 @@ breaks are called out explicitly in their changelog entry.
   `AXI_MON/STABILITY_CHECK`. WID had neither check: an X on it was read as
   ID 0, the beat went to a wrong write, and the errors that followed did not
   name WID.
+- `ovip_axi_trans.dropped_by_reset`: 1 on an item that the master driver
+  gave back at a reset before its transaction completed, 0 on every item
+  that completed. The driver clears it when it takes an item.
+- `ovip_axi_master_driver`: `held_items[$]`, the items the driver took from
+  the sequencer and did not give back yet. `return_item(tr)` gives a
+  completed item back and takes it off that list. `return_dropped_items()`
+  gives back the rest after a reset. `ovip_axi_base_driver` has
+  `return_dropped_items()` as an empty hook that `run_phase` calls after a
+  reset. A driver subclass that completes an item itself calls
+  `return_item(tr)` where it called `seq_item_port.put(tr)`.
 
 ### Changed -- VIP
 
@@ -305,10 +315,6 @@ breaks are called out explicitly in their changelog entry.
   `data_beats`, and above a beat's window the bits of `data_beats` above
   the beat's bytes. Only the lanes below a shifted beat are zero. The
   text says that now. The driver is not changed.
-- On a port that is not AXI3, the `AXI_MON/BRESP` error of the monitor
-  ended with 102 spaces on VCS. Its AXI3 note was a conditional of the note
-  and an empty string literal, which is a packed value as wide as the note.
-  The note is set with `if` now.
 
 ### Added -- testbench
 
@@ -326,16 +332,6 @@ breaks are called out explicitly in their changelog entry.
   tag in the message ID. It also changes an undefined and a defined byte of
   a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
   at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
-- `ovip_axi_trans.dropped_by_reset`: 1 on an item that the master driver
-  gave back at a reset before its transaction completed, 0 on every item
-  that completed. The driver clears it when it takes an item.
-- `ovip_axi_master_driver`: `held_items[$]`, the items the driver took from
-  the sequencer and did not give back yet. `return_item(tr)` gives a
-  completed item back and takes it off that list. `return_dropped_items()`
-  gives back the rest after a reset. `ovip_axi_base_driver` has
-  `return_dropped_items()` as an empty hook that `run_phase` calls after a
-  reset. A driver subclass that completes an item itself calls
-  `return_item(tr)` where it called `seq_item_port.put(tr)`.
 - `ovip_axi_simple_bursts_seq_test`: unaligned writes of 2B, 4B and 8B
   beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
   offset below, at and above half the beat. It checks the strobes of the
