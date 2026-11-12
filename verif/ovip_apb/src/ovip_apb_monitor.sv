@@ -66,7 +66,7 @@ class ovip_apb_monitor extends uvm_monitor;
 	extern virtual task          xz_select_check();
 	extern virtual function void check_request_payload_xz();
 	extern virtual function void check_response_payload_xz(bit is_write);
-	extern virtual function ovip_apb_data_t checked_pwdata_lanes(ovip_apb_strb_t strb);
+	extern protected virtual function ovip_apb_data_t checked_pwdata_lanes(ovip_apb_strb_t strb);
 
 	// Bus tracker + supporting helpers.
 	extern virtual task          bus_monitor();

@@ -73,7 +73,8 @@ req_agent.cfg = req_cfg;
 ```
 
 `cfg.is_active` alone decides whether an agent is active. An `is_active`
-given to the agent through the UVM config DB is not used.
+given to the agent through the UVM config DB is not used. `cfg.clone()` and
+`copy()` carry every field of a config.
 
 A requester with `req_cfg.randomize_idle_payload = 1` drives random PADDR,
 PWRITE, PWDATA, PSTRB and PPROT while PSEL is LOW, at reset and after every

@@ -49,7 +49,7 @@ class ovip_apb_slave_driver extends uvm_driver#(ovip_apb_trans);
 	extern virtual function void drive_reset_values();
 	extern virtual task          response_driver();
 	extern virtual task          drive_response(ovip_apb_trans tr);
-	extern virtual function bit  left_access();
+	extern protected virtual function bit left_access();
 
 endclass : ovip_apb_slave_driver
 
