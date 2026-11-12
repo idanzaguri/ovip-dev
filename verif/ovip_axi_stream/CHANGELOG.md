@@ -164,6 +164,7 @@ breaks are called out explicitly in their changelog entry.
   `ovip_axi_stream_agent_config` described a driver behavior, a cap on
   open packets and a watchdog. Nothing reads the three fields. Each
   comment now says that the field has no effect in this version.
+- `NOTICE` named ovip_axi in its first line. It names ovip_axi_stream now.
 
 ### Added -- testbench
 
