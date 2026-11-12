@@ -15,6 +15,10 @@
 // section "Byte-Lane Alignment" (8B bus, INCR, address 0x5, 1B beats, 4
 // beats of 0xA0 to 0xA3, one strobe bit each) and checks WDATA and WSTRB of
 // every beat on the wire, and the bytes in the memory.
+//
+// A read sent again. The driver clears data_beats of a read it accepts, so
+// a read item sent a second time, now with 2 beats where it had 4, comes
+// back with the 2 beats of the second read only.
 
 // Sends the items it was given, then waits for all of them.
 class ovip_axi_master_item_seq extends ovip_axi_base_master_sequence;
@@ -92,6 +96,20 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 			check_read_data(seq.items[ii], {"a read with data_delay entries, ", seq.items[ii].get_name()});
 	endtask : read_with_data_delay
 
+	task read_sent_again();
+		ovip_axi_master_item_seq seq1 = ovip_axi_master_item_seq::type_id::create("seq1");
+		ovip_axi_master_item_seq seq2 = ovip_axi_master_item_seq::type_id::create("seq2");
+		ovip_axi_trans rd = new_read("rd_again", 'h1000, 3);
+		seq1.items.push_back(rd);
+		seq1.start(master_agent.sqr);
+		check_read_data(rd, "a read sent once, 4 beats");
+		rd.addr = 'h1020;
+		rd.len  = 1;
+		seq2.items.push_back(rd);
+		seq2.start(master_agent.sqr);
+		check_read_data(rd, "the same read sent again, 2 beats");
+	endtask : read_sent_again
+
 	task readme_alignment_example();
 		ovip_axi_master_item_seq seq = ovip_axi_master_item_seq::type_id::create("seq");
 		ovip_axi_trans tr = ovip_axi_trans::type_id::create("wr_1b_beats");
@@ -144,6 +162,7 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 
 		read_with_data_delay();
 		readme_alignment_example();
+		read_sent_again();
 
 		#100ns;
 		`uvm_info("MASTER_ITEM", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)

@@ -763,8 +763,10 @@ task ovip_axi_master_driver::transaction_acceptor();
 			seq_item_port.get(req);
 			held_items.push_back(req);
 
-			// Initialize transaction state variables.
+			// Initialize transaction state variables. A read fills data_beats
+			// from its R beats, so beats left from an earlier send go.
 			req.init_state_variables();
+			if(req.tr_type == OVIP_AXI_READ_TRANS) req.data_beats.delete();
 			req.bus_width = cfg.bus_width;
 			req.is_narrow_transfer = (ovip_axi_bus_width_t'(2**req.size) != cfg.bus_width);
 			// Calculate byte lanes alignment offsets if needed.

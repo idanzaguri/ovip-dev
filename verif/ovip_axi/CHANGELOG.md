@@ -260,6 +260,11 @@ breaks are called out explicitly in their changelog entry.
   AXI4-Lite, and on an AXI4 master, report a depth above 1 only, so a
   depth of 0 gets one error. On AXI4-Lite an unset `bus_width` gets the
   new error only, not the one for a width other than 4B or 8B.
+- The master driver filled `data_beats` of a read from its R beats on
+  top of what the item held, so a read item sent a second time kept the
+  beats of the first send past its own: sent with 4 beats and then with 2,
+  it came back with 4. The driver now clears `data_beats` of every read it
+  accepts.
 
 ### Added -- testbench
 
@@ -295,7 +300,8 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
   entry per beat complete with the bytes of the memory. The example of the
   README section "Byte-Lane Alignment" gives the WDATA and WSTRB that the
-  section shows.
+  section shows. A read item sent again with fewer beats comes back with
+  the beats of the second read only.
 - `ovip_axi_mid_test_reset_dropped_items_test`: a sequence with twelve
   items in every stage of the master driver gets each one back once at a
   reset, eleven of them with `dropped_by_reset`. It then runs traffic
