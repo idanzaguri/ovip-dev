@@ -259,7 +259,7 @@ INCR, FIXED, and WRAP are all supported under auto-alignment, including the corn
 
 ### Bytes under a low strobe
 
-AXI leaves a WDATA byte whose WSTRB bit is low undefined. By default the master drives zero there: on the lanes outside a narrow or unaligned beat's window, and on the bytes a strobe hole leaves. The wire pictures above are for that default.
+AXI leaves a WDATA byte whose WSTRB bit is low undefined. By default the master drives there what the sequence put in `data_beats`. On a byte that a strobe hole leaves, the byte of the sequence goes out as it is. On the lanes outside a narrow or unaligned beat's window, the master drives zero below the window (the driver shifts the beat up) and the bits of `data_beats` above the beat's bytes above it, so zero when the sequence leaves those bits zero. The wire pictures above are for a sequence that does.
 
 `cfg.randomize_unstrobed_wdata = 1` (master only, default `0`) puts a random value on every such byte instead. A slave or interconnect that uses those bytes then shows it, for example a write packer that ORs whole WDATA words into one flit (logion_formal FV-1). `ovip_axi_unstrobed_wdata_test` checks the switch: the memory takes the strobed bytes alone, and non-zero bytes appear under low strobes.
 

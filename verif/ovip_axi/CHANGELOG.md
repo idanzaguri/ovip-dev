@@ -297,6 +297,12 @@ breaks are called out explicitly in their changelog entry.
   `wr_out_of_order_depth`. The README and the comment of the example say
   that now, and the example no longer sets `wr_out_of_order_depth` on its
   slave.
+- README "Bytes under a low strobe" said that by default the master drives
+  zero on a WDATA byte whose WSTRB bit is low. The master drives the data
+  of the sequence there: on a byte under a strobe hole the byte of
+  `data_beats`, and above a beat's window the bits of `data_beats` above
+  the beat's bytes. Only the lanes below a shifted beat are zero. The
+  text says that now. The driver is not changed.
 
 ### Added -- testbench
 
