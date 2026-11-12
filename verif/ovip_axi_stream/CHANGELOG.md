@@ -124,6 +124,10 @@ breaks are called out explicitly in their changelog entry.
   advancing. A pattern whose counts sum to 0 now falls back to always
   ready with an `AXIS_DRV/TREADY_PATTERN` warning, as the `ovip_axi`
   drivers do for their ready patterns.
+- The monitor's X/Z reports on TVALID, TREADY, TLAST and TWAKEUP had the
+  message ID `AXIS_MON/XZ_CHECK` without the `agent_tag` prefix that every
+  other monitor report has. `OVIP_AXI_STREAM_MON_XZ_CHECK` puts the prefix
+  in front now.
 - `ovip_axi_stream_simple_packet_seq` built 32-bit data for every bus
   width, so on a bus of less than 4 bytes the scoreboard reported
   `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
@@ -172,6 +176,8 @@ breaks are called out explicitly in their changelog entry.
   exit edge gives `AXIS_MON/RESET`.
 - `ovip_axi_stream_tready_pattern_test`: patterns whose counts sum to 0
   give the warning and always ready.
+- `ovip_axi_stream_agent_tag_test`: with `agent_tag` set, a reserved byte
+  and X on TLAST are reported with the tag in front of the message ID.
 
 ## [0.2.0] -- 2026-10-26
 

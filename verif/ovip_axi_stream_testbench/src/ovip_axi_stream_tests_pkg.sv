@@ -26,4 +26,5 @@ package ovip_axi_stream_tests_pkg;
 	`include "ovip_axi_stream_wakeup_reset_test.sv"
 	`include "ovip_axi_stream_exit_from_reset_test.sv"
 	`include "ovip_axi_stream_tready_pattern_test.sv"
+	`include "ovip_axi_stream_agent_tag_test.sv"
 endpackage : ovip_axi_stream_tests_pkg
