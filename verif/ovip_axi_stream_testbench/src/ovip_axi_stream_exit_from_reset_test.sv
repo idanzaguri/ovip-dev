@@ -12,6 +12,9 @@
 //      error. (On Verilator, which has no Z, the wire reads 0 there.)
 //   3. A reset with TVALID HIGH on the edge where ARESETn is first sampled
 //      HIGH: AXIS_MON/RESET from both monitors.
+//   4. A reset with TVALID undriven (Z) on the edge where ARESETn is first
+//      sampled LOW. The reset ends the X/Z check on that edge: no
+//      AXIS_MON/XZ_CHECK, whatever the order of the monitor's threads.
 class ovip_axi_stream_exit_from_reset_test extends ovip_axi_stream_base_test;
 	`uvm_component_utils(ovip_axi_stream_exit_from_reset_test)
 
@@ -61,6 +64,17 @@ class ovip_axi_stream_exit_from_reset_test extends ovip_axi_stream_base_test;
 		tx_vif.master_cb.tvalid <= 1'b1;
 		@(tx_vif.master_cb);      // the monitors sample ARESETn HIGH and TVALID HIGH here
 		wire_idle();
+		repeat(6) @(tx_vif.master_cb);
+
+		// 4. TVALID is Z on the edge where ARESETn is first sampled LOW
+		if(!uvm_hdl_force("tb.axis_if.tvalid", 1'bz))
+			`uvm_fatal("EXIT_RST_TEST", "uvm_hdl_force(tb.axis_if.tvalid) failed")
+		set_aresetn(0);
+		@(posedge tx_vif.aclk);   // the monitors sample ARESETn LOW and TVALID Z here
+		if(!uvm_hdl_release("tb.axis_if.tvalid"))
+			`uvm_fatal("EXIT_RST_TEST", "uvm_hdl_release(tb.axis_if.tvalid) failed")
+		repeat(4) @(tx_vif.master_cb);
+		set_aresetn(1);
 		repeat(6) @(tx_vif.master_cb);
 
 		phase.drop_objection(this);

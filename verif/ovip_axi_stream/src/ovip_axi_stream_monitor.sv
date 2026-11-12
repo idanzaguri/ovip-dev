@@ -231,6 +231,10 @@ task ovip_axi_stream_monitor::xz_handshake_check();
 	forever
 	begin
 		@(vif.monitor_cb);
+		// No check on the edge where ARESETn is first sampled LOW, as in
+		// stability_check: rst_monitor ends this thread on that edge, and the
+		// two threads wake on it in either order.
+		if(vif.monitor_cb.aresetn !== 1'b1) continue;
 		`OVIP_AXI_STREAM_MON_XZ_CHECK(tvalid, tvalid)
 		if(cfg.tready_en) `OVIP_AXI_STREAM_MON_XZ_CHECK(tready, tready)
 	end

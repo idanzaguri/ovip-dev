@@ -179,6 +179,11 @@ breaks are called out explicitly in their changelog entry.
   `build_phase`. The agent now gets `vif` in `build_phase` and sets it for
   its monitor and drivers, as it does with `cfg`. A `vif` set with a
   wildcard below the agent path still works.
+- The monitor's X/Z check on TVALID and TREADY ran on the edge where
+  ARESETn is first sampled LOW. Whether X or Z there was reported
+  (`AXIS_MON/XZ_CHECK`) depended on the order in which the check and the
+  reset thread woke on that edge. The check skips that edge now, as the
+  stability check does.
 
 ### Added -- testbench
 
@@ -219,7 +224,8 @@ breaks are called out explicitly in their changelog entry.
   a packet with TWAKEUP HIGH after the release.
 - `ovip_axi_stream_exit_from_reset_test`: TVALID HIGH before the first
   reset and TVALID Z on an exit edge give no error, and TVALID HIGH on an
-  exit edge gives `AXIS_MON/RESET`.
+  exit edge gives `AXIS_MON/RESET`. TVALID Z on the edge where ARESETn is
+  first sampled LOW gives no `AXIS_MON/XZ_CHECK`.
 - `ovip_axi_stream_tready_pattern_test`: patterns whose counts sum to 0
   give the warning and always ready.
 - `ovip_axi_stream_agent_tag_test`: with `agent_tag` set, a reserved byte
