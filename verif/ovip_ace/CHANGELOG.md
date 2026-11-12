@@ -189,7 +189,11 @@ breaks are called out explicitly in their changelog entry.
   lists each monitor check as it is now, with its limits. CONTRIBUTING gets
   a "Known gaps" section with what the audit found and did not fix: the
   transactions with a single R transfer, Evict and write barriers without W
-  data, AxCACHE, one snoop at a time. It said that barriers are "rejected by
+  data, AxCACHE, one snoop at a time, and the monitor checks that do not
+  exist (reset values on AC, CR and CD and of RACK and WACK, AxCACHE
+  against AxDOMAIN, the cache line rules on writes, RRESP[3:2] per Table
+  D3-15, the CRRESP rules of Table D3-22, ACADDR alignment, the D6.2
+  ordering). It said that barriers are "rejected by
   config/trans": an item built with AxBAR\[0\] = 1 goes on the wire with no
   message.
 - Comments: `ovip_ace_types.sv` no longer says that `check_config` flags a

@@ -119,6 +119,20 @@ Found by the audit, and not fixed:
 - **One snoop at a time.** The snoop monitor and the slave driver follow one
   snoop from its AC handshake to its CR handshake and its last CD beat. The
   protocol allows several outstanding snoops (D6.2).
+- **Monitor checks that do not exist.** `ovip_ace_monitor` does not check:
+  - the reset values: ACVALID, CRVALID, CDVALID, RACK and WACK LOW while
+    ARESETn is LOW (D2.3.3);
+  - AxCACHE against AxDOMAIN (Table D3-3);
+  - the cache line rules on writes: the constraints of Table D3-10 on
+    WriteLineUnique, WriteEvict and Evict, and those of Table D3-12 on
+    WriteBack and WriteClean. The monitor checks Table D3-10 on reads only;
+  - RRESP[3:2] (IsShared, PassDirty) against the responses that Table D3-15
+    permits for each read;
+  - the CRRESP rules of Table D3-22, which response a snoop may get. Only
+    PassDirty without DataTransfer is checked;
+  - ACADDR aligned to the width of the snoop data bus (D3.6.2);
+  - the D6.2 ordering between a response, its acknowledge and a snoop to
+    the same cache line.
 
 ## Coding conventions
 
