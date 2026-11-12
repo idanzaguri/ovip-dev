@@ -65,8 +65,8 @@ The bundles to run, and what each one proves:
 7. Poll with `await __ovip.sleep(40000); __ovip.status()` (the tool's own
    limit is 45 s). `bad` lists runs with errors, fatals, compile errors or
    an interrupted run; `running: false` means the list is done. Rates seen:
-   VCS 25 to 40 s per test, Xcelium 14 to 17 s, so the 53 AXI tests take
-   about 50 min for both simulators.
+   VCS 25 to 40 s per test, Xcelium 14 to 17 s, so the 64 AXI tests take
+   about 60 min for both simulators.
 8. Next bundle: `__ovip.go()` loads a fresh playground (it clears the site's
    unsaved-changes guard first; `navigate` is refused by that guard). Wait
    5 s, then repeat from step 3.

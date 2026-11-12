@@ -71,7 +71,7 @@ done
 ```
 
 Run them in the background and read `sim/regression/<name>/summary.txt`; pass
-is `Failed: 0`. Expected: Questa 7/7, 6/6, 52/52; Verilator 7/7, 6/6, 51/52.
+is `Failed: 0`. Expected: Questa 20/20, 19/19, 63/63; Verilator 20/20, 19/19, 62/63.
 The one Verilator failure is `ovip_axi_xz_test`: Verilator is 2-state, and
 its X-injection signals are deliberately not in
 `verif/ovip_axi_testbench/lib/verilator.vlt`, so `uvm_hdl_force` reports
@@ -98,7 +98,8 @@ Known noise is listed in the reference (VCS `TLRCE`, Xcelium `PRPASZ`). A
 compile error, a UVM_ERROR or UVM_FATAL, an interrupted run, or a warning not
 on that list stops the release.
 
-The whole Playground pass takes about an hour, most of it the 53 AXI tests.
+The whole Playground pass takes about an hour and a half, most of it the 64 AXI
+tests.
 Report progress in one line now and then; the user cannot see the browser
 work.
 
@@ -110,9 +111,9 @@ memory need:
 | Suite | Questa | Verilator | VCS | Xcelium |
 |---|---|---|---|---|
 | all-VIP build | compile_check | - | 1/1 | 1/1 |
-| ovip_apb_testbench | 7/7 | 7/7 | 7/7 | 7/7 |
-| ovip_axi_stream_testbench | 6/6 | 6/6 | 6/6 | 6/6 |
-| ovip_axi_testbench | 52/52 | 51/52 (xz) | 52/53 (mem cap) | 52/53 (mem cap) |
+| ovip_apb_testbench | 20/20 | 20/20 | 20/20 | 20/20 |
+| ovip_axi_stream_testbench | 19/19 | 19/19 | 19/19 | 19/19 |
+| ovip_axi_testbench | 63/63 | 62/63 (xz) | 64/64 | 64/64 |
 | ovip_ace example | compile_check | - | 1/1 | 1/1 |
 
 Name every deviation from the expected numbers and whether it is a known one.
