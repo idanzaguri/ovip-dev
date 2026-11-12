@@ -154,6 +154,11 @@ breaks are called out explicitly in their changelog entry.
   the interface has no check signals, nothing generates or checks parity,
   and `parity_en` is read only by `check_config`. The text says so now,
   and CONTRIBUTING names the ten check signals of spec Table 5-1.
+- README: no text said what a reset does. The new section "Reset" says
+  what the master driver, the receiver and the monitor do at a reset, when
+  a test may call `stop_sequences()` on the transmitter's sequencer, and
+  that `put_tready_pattern` belongs in a thread synchronized to the
+  clocking block.
 
 ### Added -- testbench
 

@@ -141,6 +141,18 @@ The receiver side is pattern-driven, not item-driven -- `ovip_axi_stream_base_sl
 
 The monitor fills `keep_beats`, `strb_beats` and `user_beats` of the packets it publishes only for a signal that is on the interface (`tkeep_en`, `tstrb_en`, `tuser_en`). `ovip_axi_stream_trans::compare()`, which the scoreboard uses, compares each of these queues only when both items filled it. So an expected item may carry a queue for an absent signal, or leave out a queue for a present one. `diff()` follows the same rule.
 
+## Reset
+
+The drivers and the monitor see a reset at the first clock edge where their clocking block samples ARESETn LOW. At that edge:
+
+- The master driver drives the reset values (TVALID LOW, every payload signal 0). It completes the item it holds with `item_done()`, also an item that it has taken and not started, and drops it: it does not send that item again after the release. The packet on the wire stays cut.
+- The receiver drives TREADY LOW until the release. After the release it plays `cfg.default_tready_pattern` again. A pattern that was playing when the reset came is not resumed. A pattern given with `put_tready_pattern` during the reset is played after the release.
+- The monitor drops every open packet. A packet that the reset cut is not written to `analysis_port`.
+
+A test that calls `stop_sequences()` on the transmitter's sequencer at a reset must call it after the master driver has seen the reset: not between the ARESETn falling edge and the next clock edge of the driver, and not in the time step of that clock edge. Two edges of `vif.master_cb` after ARESETn falls are enough. If the call comes earlier, the sequencer no longer holds the item when the driver completes it, and UVM ends the run with the fatal "Item_done() called with no outstanding requests".
+
+Call `put_tready_pattern` from a thread that is synchronized to the interface clocking block (`@(vif.slave_cb)` or `@(vif.monitor_cb)`). From a thread that waits on the raw clock edge (`@(posedge aclk)`), or that calls between two clock edges, the first element of the new pattern is one cycle short while the receiver holds the last level of a one-shot pattern. The default pattern is one-shot: with it, `'{6, 1}` gives 5 LOW cycles.
+
 ## Reading further
 
 This README covers the surface most users hit day-to-day. For the edge cases -- every spec-rule monitor check in `src/ovip_axi_stream_monitor.sv`, the transmitter's per-beat lane handling in `src/ovip_axi_stream_master_driver.sv`, the scoreboard's per-TID FIFO policy in `src/ovip_axi_stream_scoreboard.sv` -- **the code is the authoritative reference**. Every source file opens with a short header explaining what it does and where to look next. If you hit something the README should spell out and doesn't, an issue or PR is welcome.
