@@ -204,6 +204,10 @@ breaks are called out explicitly in their changelog entry.
   subscriber saw every write as a read with empty fields. The item is
   written after its first phase now, through the `send_new_transaction`
   hook that `ovip_axi_monitor` has for it.
+- `ovip_ace_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
+  carried the AXI fields but left every ACE field at its default (`profile`,
+  `cache_line_size`, `acaddr_width`, `cddata_width`, `cache_model` and the
+  rest). They carry all of them now.
 
 ## [0.1.2] -- 2026-10-26
 

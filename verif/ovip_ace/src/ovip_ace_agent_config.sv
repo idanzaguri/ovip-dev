@@ -70,6 +70,25 @@ class ovip_ace_agent_config extends ovip_axi_agent_config;
 	endfunction : new
 
 
+	// copy() and clone() carry the ACE fields; ovip_axi_agent_config::do_copy
+	// copies the AXI fields.
+	virtual function void do_copy(uvm_object rhs);
+		ovip_ace_agent_config c;
+		if(!$cast(c, rhs)) `uvm_fatal("CAST_FAILED", "ovip_ace_agent_config::do_copy: rhs is not an ovip_ace_agent_config")
+		super.do_copy(rhs);
+		profile                  = c.profile;
+		cache_line_size          = c.cache_line_size;
+		acaddr_width             = c.acaddr_width;
+		cddata_width             = c.cddata_width;
+		supports_snoop_filter    = c.supports_snoop_filter;
+		supports_write_evict     = c.supports_write_evict;
+		cache_model              = c.cache_model;
+		broadcast_inner_en       = c.broadcast_inner_en;
+		broadcast_outer_en       = c.broadcast_outer_en;
+		broadcast_cache_maint_en = c.broadcast_cache_maint_en;
+	endfunction : do_copy
+
+
 	function bit check_config();
 
 		// Reuse the AXI-side knob validation first.
