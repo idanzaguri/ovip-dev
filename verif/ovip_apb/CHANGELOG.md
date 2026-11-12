@@ -158,6 +158,12 @@ breaks are called out explicitly in their changelog entry.
   "APB  READ" on every simulator. A conditional of two string literals of
   different length is a packed value of the longer width, so the shorter
   one got leading zero bytes. Both functions use `string` operands now.
+- The stability check of the monitor compared PADDR and PSTRB in the
+  ACCESS cycles with the `addr` and `strb` of the item, which hold 0 where
+  the SETUP cycle had an X or a Z. So an X that stayed on PADDR or PSTRB
+  was reported as a change (`APB_MON/STABILITY`), on top of its
+  `APB_MON/XZ_CHECK`. Both are compared with their SETUP cycle values now,
+  as PWDATA is.
 
 ### Added -- testbench
 
@@ -179,7 +185,8 @@ breaks are called out explicitly in their changelog entry.
   On the lanes with a LOW strobe both are clean by default and reported
   with `check_undefined_data_lanes`; on a lane with a HIGH strobe, and on
   every lane of agents with no PSTRB, they are always reported. An X that
-  stays must give `APB_MON/XZ_CHECK` and no `APB_MON/STABILITY`.
+  stays must give `APB_MON/XZ_CHECK` and no `APB_MON/STABILITY`, on PWDATA,
+  on PADDR and, with PSTRB, on PSTRB.
 - `ovip_apb_narrow_bus_test` (16-bit bus, APB4 with PSTRB) and
   `ovip_apb_narrow_bus_apb3_test` (8-bit bus, APB3 agents with no PSTRB
   and no PPROT): eight writes with the default strobes of `apb_write` and

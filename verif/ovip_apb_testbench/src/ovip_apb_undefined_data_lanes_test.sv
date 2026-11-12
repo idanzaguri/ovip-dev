@@ -10,6 +10,8 @@
 //     on a lane whose PSTRB bit is HIGH is reported.
 //   - cfg.check_undefined_data_lanes = 1: both are reported on every lane.
 //     An X that stays is APB_MON/XZ_CHECK only, not a change.
+//   - An X that stays on PADDR, and on PSTRB with cfg.pstrb_en, is
+//     APB_MON/XZ_CHECK only, not a change, with either setting.
 // The writes with X are not run on Verilator, which is 2-state.
 class ovip_apb_undefined_data_lanes_test extends ovip_apb_base_test;
 	`uvm_component_utils(ovip_apb_undefined_data_lanes_test)
@@ -22,7 +24,7 @@ class ovip_apb_undefined_data_lanes_test extends ovip_apb_base_test;
 
 	// One write on the wires: the SETUP cycle with `setup_data` on PWDATA,
 	// then ACCESS cycles with `access_data` until PREADY, then IDLE.
-	task drive_write(ovip_apb_addr_t addr, ovip_apb_strb_t strb, logic [31:0] setup_data, logic [31:0] access_data);
+	task drive_write(logic [`OVIP_APB_MAX_ADDR_WIDTH-1:0] addr, logic [`OVIP_APB_MAX_STRB_WIDTH-1:0] strb, logic [31:0] setup_data, logic [31:0] access_data);
 		@(vif.master_cb);
 		vif.master_cb.psel    <= 1'b1;
 		vif.master_cb.penable <= 1'b0;
@@ -74,6 +76,12 @@ class ovip_apb_undefined_data_lanes_test extends ovip_apb_base_test;
 		// an X that stays on a lane whose PSTRB bit is HIGH
 		expect_errors(3, xz);
 		drive_write('h44, 4'b0011, 32'h0000_xxEF, 32'h0000_xxEF);
+
+		// an X that stays on PADDR, and on PSTRB: no change
+		expect_errors(3, "APB_MON/XZ_CHECK.*PADDR contains X");
+		drive_write('h0000_0x50, 4'b1111, 32'h1234_5678, 32'h1234_5678);
+		if(req_cfg.pstrb_en) expect_errors(3, "APB_MON/XZ_CHECK.*PSTRB contains X");
+		drive_write('h54, 4'b00x1, 32'h1234_5678, 32'h1234_5678);
 `endif
 
 		// a change on the lanes whose PSTRB bit is LOW

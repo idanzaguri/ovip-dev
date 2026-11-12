@@ -47,9 +47,11 @@ class ovip_apb_monitor extends uvm_monitor;
 	protected ovip_apb_data_t DATA_MASK;
 	protected ovip_apb_strb_t STRB_MASK;
 
-	// PWDATA as sampled on the SETUP cycle, with its X and Z bits, for the
-	// stability check (tr.wdata holds 0 in their place).
+	// PWDATA, PADDR and PSTRB as sampled on the SETUP cycle, with their X
+	// and Z bits, for the stability check (the item holds 0 in their place).
 	protected logic [`OVIP_APB_MAX_DATA_WIDTH-1:0] setup_pwdata;
+	protected logic [`OVIP_APB_MAX_ADDR_WIDTH-1:0] setup_paddr;
+	protected logic [`OVIP_APB_MAX_STRB_WIDTH-1:0] setup_pstrb;
 
 	`uvm_component_utils(ovip_apb_monitor)
 
@@ -232,6 +234,8 @@ task ovip_apb_monitor::track_transfer(output bit at_setup);
 	check_request_payload_xz();
 	tr = sample_request();
 	setup_pwdata = vif.monitor_cb.pwdata;
+	setup_paddr  = vif.monitor_cb.paddr;
+	setup_pstrb  = vif.monitor_cb.pstrb;
 	// first, so the request forwarded to the slave sequence carries
 	// monitor_error
 	check_read_strb(tr);
@@ -330,9 +334,10 @@ endfunction : check_read_strb
 // against the SETUP-cycle snapshot held in `tr`.
 function bit ovip_apb_monitor::request_stable(ovip_apb_trans tr);
 	bit ok = 1;
-	if((vif.monitor_cb.paddr & ADDR_MASK) !== tr.addr)
+	// against the SETUP cycle values: an X or Z bit that stays is not a change
+	if((vif.monitor_cb.paddr & ADDR_MASK) !== (setup_paddr & ADDR_MASK))
 	begin
-		`uvm_error({MESSAGE_TAG, "APB_MON/STABILITY"}, $sformatf("PADDR changed during the transfer (setup=0x%0h, now=0x%0h).", tr.addr, vif.monitor_cb.paddr & ADDR_MASK))
+		`uvm_error({MESSAGE_TAG, "APB_MON/STABILITY"}, $sformatf("PADDR changed during the transfer (setup=0x%0h, now=0x%0h).", setup_paddr & ADDR_MASK, vif.monitor_cb.paddr & ADDR_MASK))
 		ok = 0;
 	end
 	if(bit'(vif.monitor_cb.pwrite) !== tr.write)
@@ -355,7 +360,7 @@ function bit ovip_apb_monitor::request_stable(ovip_apb_trans tr);
 			`uvm_error({MESSAGE_TAG, "APB_MON/STABILITY"}, "PWDATA changed during a write transfer.")
 			ok = 0;
 		end
-		if(cfg.pstrb_en && (vif.monitor_cb.pstrb & STRB_MASK) !== tr.strb)
+		if(cfg.pstrb_en && (vif.monitor_cb.pstrb & STRB_MASK) !== (setup_pstrb & STRB_MASK))
 		begin
 			`uvm_error({MESSAGE_TAG, "APB_MON/STABILITY"}, "PSTRB changed during a write transfer.")
 			ok = 0;
