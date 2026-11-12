@@ -157,10 +157,23 @@ class ovip_apb_trans extends uvm_sequence_item;
 	endfunction : diff
 
 
+	// The direction and the response as text. Not a ?: of two string
+	// literals: on some simulators the shorter one prints with leading spaces.
+	protected function string dir_text();
+		if(write) return "WRITE";
+		return "READ";
+	endfunction : dir_text
+
+	protected function string resp_text();
+		if(slverr) return "SLVERR";
+		return "OKAY";
+	endfunction : resp_text
+
+
 	virtual function string convert2string();
 		return $sformatf("(%s) APB %s addr=0x%0h data=0x%0h strb=0x%0h prot=%0h resp=%s waits=%0d",
-			get_name(), write ? string'("WRITE") : string'("READ"), addr, write ? wdata : rdata, strb, prot,
-			slverr ? string'("SLVERR") : string'("OKAY"), num_wait_states);
+			get_name(), dir_text(), addr, write ? wdata : rdata, strb, prot,
+			resp_text(), num_wait_states);
 	endfunction : convert2string
 
 
@@ -181,7 +194,7 @@ class ovip_apb_trans extends uvm_sequence_item;
 			$sformatf("%0h", write ? wdata : rdata),
 			$sformatf("%0h", strb),
 			$sformatf("%0h", prot),
-			slverr ? string'("SLVERR") : string'("OKAY"),
+			resp_text(),
 			num_wait_states,
 			$sformatf("%0.3fns", setup_time));
 	endfunction : log_line

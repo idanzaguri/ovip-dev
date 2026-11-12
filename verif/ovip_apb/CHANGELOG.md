@@ -157,7 +157,8 @@ breaks are called out explicitly in their changelog entry.
   "  OKAY" on Verilator, and `convert2string()` printed "resp=  OKAY" and
   "APB  READ" on every simulator. A conditional of two string literals of
   different length is a packed value of the longer width, so the shorter
-  one got leading zero bytes. Both functions use `string` operands now.
+  one got leading zero bytes. Both functions take the texts from two small
+  functions now, `dir_text()` and `resp_text()`, which return a string.
 - The stability check of the monitor compared PADDR and PSTRB in the
   ACCESS cycles with the `addr` and `strb` of the item, which hold 0 where
   the SETUP cycle had an X or a Z. So an X that stayed on PADDR or PSTRB
