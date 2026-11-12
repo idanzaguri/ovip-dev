@@ -169,6 +169,12 @@ breaks are called out explicitly in their changelog entry.
   was reported as a change (`APB_MON/STABILITY`), on top of its
   `APB_MON/XZ_CHECK`. Both are compared with their SETUP cycle values now,
   as PWDATA is.
+- A `vif` that was set in `uvm_config_db` for the agent's path only ended
+  in `UVM_FATAL MISSING_VIF`: the agent read it in `connect_phase`, and the
+  monitor and the drivers read it from `uvm_config_db` themselves in
+  `build_phase`. The agent now gets `vif` in `build_phase` and sets it for
+  its monitor and drivers, as it does with `cfg`. A `vif` set with a
+  wildcard below the agent path, as the README shows, still works.
 
 ### Added -- testbench
 

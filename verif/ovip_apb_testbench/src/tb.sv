@@ -13,8 +13,10 @@ module tb;
 	// and completer agents share a single interface instance.
 	ovip_apb_agent_if apb_if(pclk, presetn);
 
-	initial uvm_config_db#(virtual ovip_apb_agent_if)::set(null, "*.req_agent*",  "vif", apb_if);
-	initial uvm_config_db#(virtual ovip_apb_agent_if)::set(null, "*.comp_agent*", "vif", apb_if);
+	// Set for the agent paths only: the agent passes vif to its monitor and
+	// drivers.
+	initial uvm_config_db#(virtual ovip_apb_agent_if)::set(null, "*.req_agent",  "vif", apb_if);
+	initial uvm_config_db#(virtual ovip_apb_agent_if)::set(null, "*.comp_agent", "vif", apb_if);
 
 	`ifdef TEST_NAME // used when running simulation via EDA-Playground
 		initial begin
