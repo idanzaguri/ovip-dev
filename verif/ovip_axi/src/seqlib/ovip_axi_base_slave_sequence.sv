@@ -22,8 +22,6 @@
 //     memory-backed read/write loopback for you. If left null, a subclass
 //     MUST override `populate_data_from_mem` and `write_transaction_to_mem`
 //     (otherwise the base fatals with a clear message at the first request).
-//   - For FIXED and WRAP bursts, `burst_size <= memory_word_size` (one beat
-//     per memory word -- enforced by uvm_fatal in the write/read helpers).
 
 class ovip_axi_base_slave_sequence extends uvm_sequence#(ovip_axi_trans);
 

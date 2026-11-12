@@ -283,6 +283,12 @@ breaks are called out explicitly in their changelog entry.
   the path of the sequences `src/seq/`: it is `src/seqlib/`. It also said
   that every source file opens with a short header, which is not true;
   it says "some" now.
+- README: `OVIP_AXI_DISABLE_XZ_AND_SIGNALS_STABILITY_CHECKS` turns off
+  the X/Z checks on the payload signals and the stability checks. The
+  X/Z check on every VALID and READY stays on, which the README did not
+  say. The header of `ovip_axi_base_slave_sequence.sv` named a
+  `uvm_fatal` for FIXED and WRAP bursts wider than a memory word, which
+  the sequence does not have; the sentence is removed.
 
 ### Added -- testbench
 
