@@ -141,6 +141,69 @@ class ovip_axi_agent_config extends uvm_object;
 	endfunction : new
 
 
+	// copy() and clone() carry every field.
+	virtual function void do_copy(uvm_object rhs);
+		ovip_axi_agent_config c;
+		if(!$cast(c, rhs)) `uvm_fatal("CAST_FAILED", "ovip_axi_agent_config::do_copy: rhs is not an ovip_axi_agent_config")
+		super.do_copy(rhs);
+		is_active                          = c.is_active;
+		agent_type                         = c.agent_type;
+		agent_tag                          = c.agent_tag;
+		protocol_type                      = c.protocol_type;
+		interface_type                     = c.interface_type;
+		bus_width                          = c.bus_width;
+		addr_width                         = c.addr_width;
+		wr_id_width                        = c.wr_id_width;
+		rd_id_width                        = c.rd_id_width;
+		len_width                          = c.len_width;
+		size_width                         = c.size_width;
+		awuser_width                       = c.awuser_width;
+		wuser_width                        = c.wuser_width;
+		buser_width                        = c.buser_width;
+		aruser_width                       = c.aruser_width;
+		ruser_width                        = c.ruser_width;
+		awlock_en                          = c.awlock_en;
+		awcache_en                         = c.awcache_en;
+		awprot_en                          = c.awprot_en;
+		awqos_en                           = c.awqos_en;
+		awregion_en                        = c.awregion_en;
+		arlock_en                          = c.arlock_en;
+		arcache_en                         = c.arcache_en;
+		arprot_en                          = c.arprot_en;
+		arqos_en                           = c.arqos_en;
+		arregion_en                        = c.arregion_en;
+		drive_reset_values_when_idle       = c.drive_reset_values_when_idle;
+		wr_out_of_order_depth              = c.wr_out_of_order_depth;
+		wr_resp_out_of_order_depth         = c.wr_resp_out_of_order_depth;
+		rd_out_of_order_depth              = c.rd_out_of_order_depth;
+		wr_interleave_depth                = c.wr_interleave_depth;
+		rd_interleave_depth                = c.rd_interleave_depth;
+		wr_scheduling_alg                  = c.wr_scheduling_alg;
+		rd_scheduling_alg                  = c.rd_scheduling_alg;
+		allow_wdata_out_of_aw_order        = c.allow_wdata_out_of_aw_order;
+		num_outstanding_transactions       = c.num_outstanding_transactions;
+		num_outstanding_wr_transactions    = c.num_outstanding_wr_transactions;
+		num_outstanding_rd_transactions    = c.num_outstanding_rd_transactions;
+		tr_timeout_us                      = c.tr_timeout_us;
+		auto_byte_lanes_alignment          = c.auto_byte_lanes_alignment;
+		randomize_unstrobed_wdata          = c.randomize_unstrobed_wdata;
+		randomize_unused_rdata             = c.randomize_unused_rdata;
+		check_undefined_data_lanes         = c.check_undefined_data_lanes;
+		randomize_idle_payload             = c.randomize_idle_payload;
+		awready_waits_for_wvalid           = c.awready_waits_for_wvalid;
+		suppress_delayed_slave_seq_warning = c.suppress_delayed_slave_seq_warning;
+		enable_trans_log                   = c.enable_trans_log;
+		trans_log_file                     = c.trans_log_file;
+		trans_log_combined_file            = c.trans_log_combined_file;
+		trans_log_format                   = c.trans_log_format;
+		default_arready_pattern            = c.default_arready_pattern;
+		default_awready_pattern            = c.default_awready_pattern;
+		default_wready_pattern             = c.default_wready_pattern;
+		default_rready_pattern             = c.default_rready_pattern;
+		default_bready_pattern             = c.default_bready_pattern;
+	endfunction : do_copy
+
+
 	function bit check_config();
 
 		if(protocol_type != OVIP_PROTOCOL_AXI3)

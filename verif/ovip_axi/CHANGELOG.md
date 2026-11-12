@@ -250,6 +250,10 @@ breaks are called out explicitly in their changelog entry.
   hung in zero time. The setup is now `init_stream()`, which `body()`
   calls first. A subclass that overrode `pre_body()` to change the setup
   overrides `init_stream()` now.
+- `ovip_axi_agent_config` had no `do_copy`, so `cfg.clone()` and `copy()`
+  gave a config with every field at its default. They carry every field
+  now, `check_undefined_data_lanes` and `allow_wdata_out_of_aw_order`
+  among them.
 
 ### Added -- testbench
 
@@ -299,7 +303,8 @@ breaks are called out explicitly in their changelog entry.
 - `ovip_axi_agent_config_test`: `check_config` on configs built by hand.
   A new config is AXI3 with the full interface, and an AXI4-Lite config is
   taken with a 4B or 8B bus only. The agent has its type name in the
-  factory.
+  factory. A clone of a config with every field away from its default has
+  every value.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors
