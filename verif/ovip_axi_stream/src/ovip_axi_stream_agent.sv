@@ -1,6 +1,12 @@
 `ifndef OVIP_AXI_STREAM_AGENT__SV
 `define OVIP_AXI_STREAM_AGENT__SV
 
+// The ovip_axi_stream agent. It gets `cfg` and `vif` from uvm_config_db (or
+// takes the handles set on it directly), builds the monitor and, when it is
+// active, the driver of its side: master_drv and master_sqr for a
+// transmitter, slave_drv and slave_sqr for a receiver. It passes `cfg` and
+// `vif` on to each child. The README, "Integrating into your environment",
+// points to the examples that set it up.
 class ovip_axi_stream_agent extends uvm_agent;
 	ovip_axi_stream_agent_config cfg;
 	virtual ovip_axi_stream_agent_if vif;

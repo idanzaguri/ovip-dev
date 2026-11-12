@@ -184,6 +184,10 @@ breaks are called out explicitly in their changelog entry.
   (`AXIS_MON/XZ_CHECK`) depended on the order in which the check and the
   reset thread woke on that edge. The check skips that edge now, as the
   stability check does.
+- The README says that every source file opens with a short header.
+  `ovip_axi_stream_agent.sv`, `ovip_axi_stream_agent_config.sv`,
+  `ovip_axi_stream_defines.sv`, `ovip_axi_stream_pkg.sv` and
+  `ovip_axi_stream_types.sv` had none. They have one now.
 
 ### Added -- testbench
 

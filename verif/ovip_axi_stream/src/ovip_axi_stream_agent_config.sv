@@ -1,6 +1,11 @@
 `ifndef OVIP_AXI_STREAM_AGENT_CONFIG__SV
 `define OVIP_AXI_STREAM_AGENT_CONFIG__SV
 
+// The configuration of one ovip_axi_stream agent: its side (transmitter or
+// receiver), the protocol issue, which optional signals are live and their
+// widths, the monitor options and the receiver's default TREADY pattern. The
+// agent calls check_config() in its build_phase. The README, "Signal model"
+// and "TREADY patterns", explains the fields that shape the wire.
 class ovip_axi_stream_agent_config extends uvm_object;
 
 	uvm_active_passive_enum     is_active;

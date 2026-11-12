@@ -1,6 +1,13 @@
 `ifndef OVIP_AXI_STREAM_DEFINES__SV
 `define OVIP_AXI_STREAM_DEFINES__SV
 
+// The compile-time defines of ovip_axi_stream: the wire widths of the
+// optional signals and the caps of the randomized delays. Each one can be
+// set with +define+<name>=<value>, or in ovip_axi_stream_user_defines.sv when
+// OVIP_AXI_STREAM_INCLUDE_USER_DEFINES is defined. The file also includes
+// ovip_common_defines.sv, which sets the skews of the clocking blocks. The
+// README, "Compile-Time Defines", lists them all.
+
 `ifdef OVIP_AXI_STREAM_INCLUDE_USER_DEFINES
 	`include "ovip_axi_stream_user_defines.sv"
 `endif
