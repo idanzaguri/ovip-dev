@@ -19,7 +19,8 @@
 //     transfer with TLAST LOW (packets must not interleave), and a packet
 //     has no null bytes within it
 //   - AXI5: TWAKEUP, once asserted with TVALID, must stay HIGH until TREADY
-//   - AXI5: per-byte odd parity on every signal when parity_en is set
+//   - AXI5 parity is not checked: the interface has no check signals, and
+//     cfg.parity_en is read only by check_config
 class ovip_axi_stream_monitor extends uvm_monitor;
 
 	virtual ovip_axi_stream_agent_if vif;

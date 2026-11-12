@@ -13,7 +13,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | Packet boundaries | TLAST. The monitor keeps one open packet per TID and TDEST pair, so interleaved streams (spec section 2.7) come out as separate packets |
 | TUSER | Per-byte (`tuser_bits_per_byte * tdata_width`), spec section 2.9 indexing |
 | AXI5 wake-up | TWAKEUP with the "hold until TREADY" rule enforced by the monitor |
-| AXI5 parity | Property declared (`Check_Type = Odd_Parity_Byte_All`); the `*chk` signals are wired through and reserved -- enforcement ships in a follow-up |
+| AXI5 parity | Not supported. The interface has no check signals, and nothing generates or checks parity. `parity_en` is read only by `check_config`, which rejects it on AXI4-Stream |
 | TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per transaction or per-agent |
 | Continuous-packets profile | With `continuous_packets`, `check_config` rejects TSTRB and the monitor reports interleaved packets (`AXIS_MON/PKT_SCOPE`) and null bytes within a packet (`AXIS_MON/NULL_BYTE`) |
 | Scoreboard | `ovip_axi_stream_scoreboard` with per-TID FIFOs, `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |

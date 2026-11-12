@@ -37,7 +37,7 @@ class ovip_axi_stream_agent_config extends uvm_object;
 	bit tdest_en  = 0;
 	bit tuser_en  = 0;
 	bit twakeup_en = 0; // AXI5-Stream only
-	bit parity_en  = 0; // AXI5-Stream only; turns on TVALIDCHK/TREADYCHK/TDATACHK/... checks
+	bit parity_en  = 0; // AXI5-Stream only. No effect in this version: the interface has no check signals and nothing checks parity
 
 	// Continuous_Packets profile (spec section 3.3): packets cannot interleave,
 	// no null bytes within a packet, TSTRB must not be present. When this is

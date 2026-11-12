@@ -140,6 +140,13 @@ breaks are called out explicitly in their changelog entry.
   `AXIS_SB/MISMATCH` on its packets. The data is cut to `tdata_width`
   bytes. The comment of `tdata_width` said the width comes from the agent
   config: it is the sequence's own field, and the user sets it.
+- Documentation. The README ("AXI5 parity" row), CONTRIBUTING, the header
+  of the monitor and the comment of `parity_en` said that the parity
+  property is declared, that the check signals are wired through, and that
+  the monitor checks parity when `parity_en` is set. None of it exists:
+  the interface has no check signals, nothing generates or checks parity,
+  and `parity_en` is read only by `check_config`. The text says so now,
+  and CONTRIBUTING names the ten check signals of spec Table 5-1.
 
 ### Added -- testbench
 

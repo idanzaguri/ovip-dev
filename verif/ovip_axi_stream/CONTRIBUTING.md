@@ -42,13 +42,18 @@ The VIP is SystemVerilog targeting **UVM 1.2**:
 
 The following are open and welcome as contributions:
 
-- **AXI5 parity (`*CHK` signals) enforcement.** The property and the wires
-  are in place; the monitor's odd-parity computation and the master driver's
-  parity-bit generation are not. A complete contribution would (1) compute
-  per-byte odd parity in the master driver for TDATA, TSTRB, TKEEP, TLAST,
-  TID, TDEST, TUSER, TWAKEUP; (2) verify on the receiver-side monitor; (3)
-  add a regression test exercising both happy-path parity and a flipped-bit
-  failure case (the latter absorbed via expected_errors).
+- **AXI5 parity (`Check_Type = Odd_Parity_Byte_All`, spec chapter 5).**
+  Nothing of it exists yet. The interface has none of the ten check signals
+  of spec Table 5-1 (TVALIDCHK, TREADYCHK, TDATACHK, TSTRBCHK, TKEEPCHK,
+  TLASTCHK, TIDCHK, TDESTCHK, TUSERCHK, TWAKEUPCHK), nothing generates or
+  checks parity, and `cfg.parity_en` is read only by `check_config`. A
+  complete contribution would (1) add the ten check signals to the
+  interface and its clocking blocks; (2) drive odd parity on them in the
+  master driver (TVALIDCHK, TDATACHK, TSTRBCHK, TKEEPCHK, TLASTCHK, TIDCHK,
+  TDESTCHK, TUSERCHK, TWAKEUPCHK) and in the slave driver (TREADYCHK);
+  (3) check every check signal in the monitor when `parity_en` is set; (4)
+  add a regression test with correct parity and with a flipped bit (the
+  latter absorbed via expected_errors).
 - **Functional coverage groups** on TID/TDEST distribution, TLAST cadence,
   null/position byte frequency, TREADY back-pressure profiles, etc.
 - **UVM transaction recording** (`accept_tr` / `begin_tr` / `end_tr`) so
