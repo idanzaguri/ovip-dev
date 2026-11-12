@@ -86,6 +86,35 @@ breaks are called out explicitly in their changelog entry.
   `$timeformat(-9, 3, "ns", 0)`. An agent with `enable_trans_log` changed
   the `%t` format of the whole simulation before. A bench that relied on it
   calls `$timeformat` itself.
+- After a reset the master driver gives back every item it took from the
+  sequencer and did not complete: with `seq_item_port.put()`, with
+  `dropped_by_reset` set, one at a time, in the order it took them. Before,
+  it dropped them with no put, so a sequence in `get_response()` or
+  `wait_for_responses()` waited for ever and a bench had to kill it. Such
+  a sequence goes on now. What to do: a sequence that uses `resp` or the
+  read data of a response checks `dropped_by_reset` first. A bench that
+  starts new sequences after a reset still kills the old ones, or they go
+  on beside the new ones. `ovip_axi_bytestream_sequence::all_okay()` is 0
+  when a reset dropped one of its bursts. README "A reset while items are
+  in flight".
+- AXI3 agents enforce the AXI3 burst length: 16 transfers at most, for
+  every burst type (spec A3.4.1). Nothing limited it before. The master
+  driver refuses an item with `len` above 15 (`TR_CHK`, then UVM_FATAL
+  unless `trust_me_i_am_an_engineer` is set). The monitor reports a longer
+  INCR burst ("The length of an AXI3 burst must not exceed 16") and marks
+  it `monitor_error`, so the base slave sequence answers SLVERR.
+  `ovip_axi_bytestream_sequence` cuts its bursts to 16 beats. What to do:
+  a bench that sends longer bursts on agents left at the default
+  `protocol_type` sends AXI4 traffic, and sets
+  `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. `len_width` stays as
+  it is: `check_config` does not require 4 on AXI3.
+- `check_config` reports an AXI4-Lite agent whose `bus_width` is not 4B or
+  8B: AXI4-Lite has a data bus of 32 or 64 bits (spec B1.1.2). It took any
+  width before. What to do: give an AXI4-Lite agent one of the two widths.
+- `ovip_axi_scoreboard` reports an actual transaction with no expected one
+  (`AXI_SB/UNEXPECTED`) at `check_phase`, where it reported it on arrival.
+  See the fix below. What to do: nothing, unless a bench relied on the
+  time of that message.
 
 ### Fixed -- VIP
 
@@ -146,68 +175,6 @@ breaks are called out explicitly in their changelog entry.
   transfer less than the data phase had: 11 beats were "a total of 10
   transfers". "Missing xLAST" printed AxLEN plus 1 under the name AWLEN,
   also for a read: an AxLEN of 1 was "AWLEN=2", and is "AxLEN=1" now.
-
-### Added -- testbench
-
-- `ovip_axi_slave_seq_call_pre_post_test`: the base slave sequence started
-  with `call_pre_post = 0` serves a write and its read-back.
-- `ovip_axi3_wr_in_aw_order_test`: the traffic of `ovip_axi3_wr_ooo_test`
-  with a reorder window of ten writes and without the error injection bit.
-  The first W beats follow the AW order and no monitor reports anything.
-- `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
-  in `log_line()`, and the lines that a master's logger writes carry their
-  five times in that form and in order.
-- `ovip_axi_monitor_checks_test`: scripted traffic on two passive agents
-  with the tags `M` and `S`, for the checks of the monitor that the VIP's
-  own drivers do not reach. Every expected error names its monitor by the
-  tag in the message ID. It also changes an undefined and a defined byte of
-  a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
-  at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
-- `ovip_axi_trans.dropped_by_reset`: 1 on an item that the master driver
-  gave back at a reset before its transaction completed, 0 on every item
-  that completed. The driver clears it when it takes an item.
-- `ovip_axi_master_driver`: `held_items[$]`, the items the driver took from
-  the sequencer and did not give back yet. `return_item(tr)` gives a
-  completed item back and takes it off that list. `return_dropped_items()`
-  gives back the rest after a reset. `ovip_axi_base_driver` has
-  `return_dropped_items()` as an empty hook that `run_phase` calls after a
-  reset. A driver subclass that completes an item itself calls
-  `return_item(tr)` where it called `seq_item_port.put(tr)`.
-
-### Changed -- VIP
-
-- After a reset the master driver gives back every item it took from the
-  sequencer and did not complete: with `seq_item_port.put()`, with
-  `dropped_by_reset` set, one at a time, in the order it took them. Before,
-  it dropped them with no put, so a sequence in `get_response()` or
-  `wait_for_responses()` waited for ever and a bench had to kill it. Such
-  a sequence goes on now. What to do: a sequence that uses `resp` or the
-  read data of a response checks `dropped_by_reset` first. A bench that
-  starts new sequences after a reset still kills the old ones, or they go
-  on beside the new ones. `ovip_axi_bytestream_sequence::all_okay()` is 0
-  when a reset dropped one of its bursts. README "A reset while items are
-  in flight".
-- AXI3 agents enforce the AXI3 burst length: 16 transfers at most, for
-  every burst type (spec A3.4.1). Nothing limited it before. The master
-  driver refuses an item with `len` above 15 (`TR_CHK`, then UVM_FATAL
-  unless `trust_me_i_am_an_engineer` is set). The monitor reports a longer
-  INCR burst ("The length of an AXI3 burst must not exceed 16") and marks
-  it `monitor_error`, so the base slave sequence answers SLVERR.
-  `ovip_axi_bytestream_sequence` cuts its bursts to 16 beats. What to do:
-  a bench that sends longer bursts on agents left at the default
-  `protocol_type` sends AXI4 traffic, and sets
-  `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. `len_width` stays as
-  it is: `check_config` does not require 4 on AXI3.
-- `check_config` reports an AXI4-Lite agent whose `bus_width` is not 4B or
-  8B: AXI4-Lite has a data bus of 32 or 64 bits (spec B1.1.2). It took any
-  width before. What to do: give an AXI4-Lite agent one of the two widths.
-- `ovip_axi_scoreboard` reports an actual transaction with no expected one
-  (`AXI_SB/UNEXPECTED`) at `check_phase`, where it reported it on arrival.
-  See the fix below. What to do: nothing, unless a bench relied on the
-  time of that message.
-
-### Fixed -- VIP
-
 - `ovip_axi_simple_wr_bursts_seq` kept the wrong number of strobe bits on a
   beat that starts inside its size: the first beat of an unaligned burst,
   and every beat of an unaligned FIXED burst. With the address `u` bytes
@@ -286,6 +253,30 @@ breaks are called out explicitly in their changelog entry.
 
 ### Added -- testbench
 
+- `ovip_axi_slave_seq_call_pre_post_test`: the base slave sequence started
+  with `call_pre_post = 0` serves a write and its read-back.
+- `ovip_axi3_wr_in_aw_order_test`: the traffic of `ovip_axi3_wr_ooo_test`
+  with a reorder window of ten writes and without the error injection bit.
+  The first W beats follow the AW order and no monitor reports anything.
+- `ovip_axi_trans_log_test`: an item stamped at 17.5 ns prints `17.500ns`
+  in `log_line()`, and the lines that a master's logger writes carry their
+  five times in that form and in order.
+- `ovip_axi_monitor_checks_test`: scripted traffic on two passive agents
+  with the tags `M` and `S`, for the checks of the monitor that the VIP's
+  own drivers do not reach. Every expected error names its monitor by the
+  tag in the message ID. It also changes an undefined and a defined byte of
+  a stalled W beat and R beat, with `check_undefined_data_lanes` at 0 and
+  at 1. `ovip_axi3_monitor_checks_test` is the same on AXI3.
+- `ovip_axi_trans.dropped_by_reset`: 1 on an item that the master driver
+  gave back at a reset before its transaction completed, 0 on every item
+  that completed. The driver clears it when it takes an item.
+- `ovip_axi_master_driver`: `held_items[$]`, the items the driver took from
+  the sequencer and did not give back yet. `return_item(tr)` gives a
+  completed item back and takes it off that list. `return_dropped_items()`
+  gives back the rest after a reset. `ovip_axi_base_driver` has
+  `return_dropped_items()` as an empty hook that `run_phase` calls after a
+  reset. A driver subclass that completes an item itself calls
+  `return_item(tr)` where it called `seq_item_port.put(tr)`.
 - `ovip_axi_simple_bursts_seq_test`: unaligned writes of 2B, 4B and 8B
   beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
   offset below, at and above half the beat. It checks the strobes of the

@@ -1,6 +1,6 @@
+ovip_axi3_burst_len_test
 ovip_axi3_monitor_checks_test
 ovip_axi3_wr_in_aw_order_test
-ovip_axi3_burst_len_test
 ovip_axi3_wr_interleaving_test
 ovip_axi3_wr_ooo_test
 ovip_axi_4lite_test
