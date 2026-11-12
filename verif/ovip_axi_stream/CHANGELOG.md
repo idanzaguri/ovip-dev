@@ -13,8 +13,8 @@ breaks are called out explicitly in their changelog entry.
 
 - `check_undefined_data_lanes` in `ovip_axi_stream_agent_config`, default
   0. With 1 the monitor's X/Z check and stability check cover TDATA and
-  TUSER on every lane inside the configured widths, also the lanes of
-  position bytes and null bytes.
+  TUSER on every lane inside the configured widths, also the TDATA lanes
+  of position bytes and the TDATA and TUSER lanes of null bytes.
 - With `continuous_packets = 1` and TKEEP present the monitor checks the
   two null-byte rules of spec section 3.3 and reports `AXIS_MON/NULL_BYTE`:
   for a TKEEP bit LOW in a transfer with TLAST LOW, and for a null byte
@@ -25,14 +25,15 @@ breaks are called out explicitly in their changelog entry.
 
 ### Changed -- VIP
 
-- By default the monitor's X/Z check and stability check cover TDATA and
-  TUSER only on the lanes of data bytes (TKEEP HIGH and TSTRB HIGH, where
-  an absent TKEEP counts as HIGH and an absent TSTRB as TKEEP). They
-  covered every lane, so a transmitter that left the lane of a null byte
-  or a position byte X, or changed it while the beat waited, got
-  `AXIS_MON/XZ_CHECK` or `AXIS_MON/STABILITY`, although that data is not
-  valid (spec section 2.5.2). Set `check_undefined_data_lanes = 1` to keep
-  the checks on every lane.
+- By default the monitor's X/Z check and stability check cover TDATA only
+  on the lanes of data bytes (TKEEP HIGH and TSTRB HIGH, where an absent
+  TKEEP counts as HIGH and an absent TSTRB as TKEEP) and TUSER only on the
+  lanes of data bytes and position bytes (TKEEP HIGH). They covered every
+  lane, so a transmitter that left the TDATA lane of a null byte or a
+  position byte X, or the TUSER bits of a null byte, or changed them while
+  the beat waited, got `AXIS_MON/XZ_CHECK` or `AXIS_MON/STABILITY`,
+  although that data is not valid (spec sections 2.5.2 and 2.9). Set
+  `check_undefined_data_lanes = 1` to keep the checks on every lane.
 
 - The monitor reports `AXIS_MON/PKT_SCOPE` only when `continuous_packets`
   is 1 (spec section 3.3): for a transfer whose TID or TDEST differs from

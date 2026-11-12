@@ -9,8 +9,9 @@
 //   - XZ on TVALID/TREADY at every clock; XZ on payload while TVALID HIGH
 //   - TVALID and payload must stay stable from the cycle TVALID is asserted
 //     until the handshake fires (TVALID && TREADY)
-//     Both checks look at TDATA and TUSER on the lanes of data bytes only,
-//     or on every lane with cfg.check_undefined_data_lanes.
+//     Both checks look at TDATA on the lanes of data bytes and at TUSER on
+//     the lanes of data bytes and position bytes, or on every lane with
+//     cfg.check_undefined_data_lanes.
 //   - TVALID must be LOW while ARESETn is asserted; first TVALID after reset
 //     deassertion can be no earlier than the second rising ACLK edge
 //   - TKEEP = 0 with TSTRB = 1 is the reserved byte-qualifier combination
@@ -279,11 +280,13 @@ endfunction : check_payload_xz
 
 // The TDATA and TUSER bits that the XZ check and the stability check cover
 // in the current cycle. With cfg.check_undefined_data_lanes: every live bit.
-// Without it: the lanes of data bytes only, TKEEP HIGH and TSTRB HIGH, where
-// an absent TKEEP counts as HIGH and an absent TSTRB as TKEEP (spec section
-// 3.1.2). The TDATA of a position byte or a null byte is not valid (spec
-// section 2.5.2), so a transmitter may leave it X or change it while the
-// beat waits.
+// Without it: TDATA on the lanes of data bytes only, TKEEP HIGH and TSTRB
+// HIGH, where an absent TKEEP counts as HIGH and an absent TSTRB as TKEEP
+// (spec section 3.1.2), and TUSER on the lanes of data bytes and position
+// bytes, TKEEP HIGH. The TDATA of a position byte or a null byte is not
+// valid (spec section 2.5.2) and the TUSER bits of a null byte are not
+// transferred (spec section 2.9), so a transmitter may leave them X or
+// change them while the beat waits.
 function void ovip_axi_stream_monitor::get_checked_lanes(output ovip_axi_stream_data_t data_mask, output ovip_axi_stream_user_t user_mask);
 	bit is_kept;
 	bit is_data;
@@ -297,6 +300,7 @@ function void ovip_axi_stream_monitor::get_checked_lanes(output ovip_axi_stream_
 		is_data = cfg.tstrb_en ? (vif.monitor_cb.tstrb[b] === 1'b1) : is_kept;
 		if(is_kept && is_data) continue;
 		data_mask[b*8 +: 8] = '0;
+		if(is_kept) continue;   // a position byte: its TUSER bits are transferred
 		for(int k = 0; k < cfg.tuser_bits_per_byte; k++)
 			user_mask[b*cfg.tuser_bits_per_byte + k] = 1'b0;
 	end

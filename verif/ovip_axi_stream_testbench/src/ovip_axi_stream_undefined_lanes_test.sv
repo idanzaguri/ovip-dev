@@ -9,6 +9,8 @@
 // per byte.
 //   A. X on the TDATA and TUSER lanes of two null bytes:      no error
 //   B. X on the TDATA lanes of two position bytes:            no error
+//   B2. X on the TUSER bits of a position byte:               AXIS_MON/XZ_CHECK
+//      (TUSER is transferred for a position byte, spec section 2.9)
 //   C. X on the TDATA lane of a data byte:                    AXIS_MON/XZ_CHECK
 //   D. the lanes of two null bytes change for one cycle
 //      while the beat waits, on TDATA and on TUSER:           no error
@@ -100,6 +102,10 @@ class ovip_axi_stream_undefined_lanes_test extends ovip_axi_stream_base_test;
 		// B. X on the TDATA lanes of the position bytes 2 and 3
 		if(check_all) expect_errors(2, "AXIS_MON/XZ_CHECK.*TDATA contains X");
 		beat({16'hxxxx, 16'hCAFE}, 8'b1001_0110, 4'b1111, 4'b0011);
+
+		// B2. X on the TUSER bits of the position byte 3
+		expect_errors(2, "AXIS_MON/XZ_CHECK.*TUSER contains X");
+		beat(32'hCAFE_CAFE, {2'bxx, 6'b01_0110}, 4'b1111, 4'b0111);
 
 		// C. X on the TDATA lane of the data byte 1
 		expect_errors(2, "AXIS_MON/XZ_CHECK.*TDATA contains X");

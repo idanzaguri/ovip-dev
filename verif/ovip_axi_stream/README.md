@@ -82,7 +82,7 @@ Per spec section 2.5.3, the four legal combinations of TKEEP and TSTRB are:
 
 When `TSTRB` is absent on the interface, the spec defines `TSTRB ≡ TKEEP` (every transported byte is a data byte). When `TKEEP` is absent, every transported byte is also a data byte. **`ovip_axi_stream_trans::get_data_bytes()`** honors both defaults. The master driver uses the same defaults for a beat that the item has no `keep_beats` or `strb_beats` entry for: it drives TKEEP all HIGH, and TSTRB equal to the TKEEP of that beat.
 
-The monitor's X/Z check and its stability check look at TDATA and TUSER on the lanes of data bytes only (TKEEP HIGH and TSTRB HIGH, with the two defaults above for an absent signal). The TDATA of a position byte or a null byte is not valid (spec section 2.5.2), so a transmitter may leave those lanes X, or change them while the beat waits for TREADY. Set `check_undefined_data_lanes = 1` in the agent config to make both checks cover every lane inside the configured widths.
+The monitor's X/Z check and its stability check look at TDATA on the lanes of data bytes only (TKEEP HIGH and TSTRB HIGH, with the two defaults above for an absent signal), and at TUSER on the lanes of data bytes and position bytes (TKEEP HIGH). The TDATA of a position byte or a null byte is not valid (spec section 2.5.2) and the TUSER bits of a null byte are not transferred (spec section 2.9), so a transmitter may leave those lanes X, or change them while the beat waits for TREADY. Set `check_undefined_data_lanes = 1` in the agent config to make both checks cover every lane inside the configured widths.
 
 ## Packet boundaries (TLAST)
 
