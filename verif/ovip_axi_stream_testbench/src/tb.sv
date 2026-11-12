@@ -13,8 +13,10 @@ module tb;
 	// transmitter and receiver agents share a single interface instance.
 	ovip_axi_stream_agent_if axis_if(aclk, aresetn);
 
-	initial uvm_config_db#(virtual ovip_axi_stream_agent_if)::set(null, "*.tx_agent*", "vif", axis_if);
-	initial uvm_config_db#(virtual ovip_axi_stream_agent_if)::set(null, "*.rx_agent*", "vif", axis_if);
+	// Set for the agent paths only: the agent passes vif to its monitor and
+	// drivers.
+	initial uvm_config_db#(virtual ovip_axi_stream_agent_if)::set(null, "*.tx_agent", "vif", axis_if);
+	initial uvm_config_db#(virtual ovip_axi_stream_agent_if)::set(null, "*.rx_agent", "vif", axis_if);
 
 	`ifdef TEST_NAME // used when running simulation via EDA-Playground
 		initial begin

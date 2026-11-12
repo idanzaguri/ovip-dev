@@ -173,6 +173,12 @@ breaks are called out explicitly in their changelog entry.
   `exit_from_reset_check` names the edges T2 and T3 of spec Figure 2-4,
   not T1 and T2. In `ovip_axi_stream_simple_packet_seq` a packet past the
   end of `ids` or `dests` gets 0, not the last element.
+- A `vif` that was set in `uvm_config_db` for the agent's path only ended
+  in `UVM_FATAL MISSING_VIF`: the agent read it in `connect_phase`, and the
+  monitor and the drivers read it from `uvm_config_db` themselves in
+  `build_phase`. The agent now gets `vif` in `build_phase` and sets it for
+  its monitor and drivers, as it does with `cfg`. A `vif` set with a
+  wildcard below the agent path still works.
 
 ### Added -- testbench
 
