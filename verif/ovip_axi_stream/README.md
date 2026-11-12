@@ -14,7 +14,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | TUSER | Per-byte (`tuser_bits_per_byte * tdata_width`), spec section 2.9 indexing |
 | AXI5 wake-up | TWAKEUP with the "hold until TREADY" rule enforced by the monitor |
 | AXI5 parity | Not supported. The interface has no check signals, and nothing generates or checks parity. `parity_en` is read only by `check_config`, which rejects it on AXI4-Stream |
-| TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per transaction or per-agent |
+| TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per-agent |
 | Continuous-packets profile | With `continuous_packets`, `check_config` rejects TSTRB and the monitor reports interleaved packets (`AXIS_MON/PKT_SCOPE`) and null bytes within a packet (`AXIS_MON/NULL_BYTE`) |
 | Scoreboard | `ovip_axi_stream_scoreboard` with per-TID FIFOs, `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |
 
@@ -107,12 +107,11 @@ typedef struct {
 
 Default: `'{cycles:'{0, 1}, loop:0}` -- always-ready, no back-pressure.
 
-Three delivery routes (same model as the ovip_axi ready patterns):
+Two delivery routes (same model as the ovip_axi ready patterns):
 1. **Via `cfg.default_tready_pattern`** -- picked up at agent build.
-2. **Via the transaction** -- set `tr.tready_pattern` to override for *future* incoming packets.
-3. **Direct helper** -- call `slave_agent.slave_drv.put_tready_pattern(cycles, loop)` from a test/sequence at any time.
+2. **Direct helper** -- call `slave_agent.slave_drv.put_tready_pattern(cycles, loop)` from a test/sequence at any time.
 
-All three routes feed the same per-channel mailbox; pushing a new pattern preempts the one currently running and restarts driving from its first element. A pattern whose cycle counts sum to 0 has no level to hold: the driver plays always-ready instead and reports an `AXIS_DRV/TREADY_PATTERN` warning.
+Both routes feed the same per-channel mailbox; pushing a new pattern preempts the one currently running and restarts driving from its first element. A pattern whose cycle counts sum to 0 has no level to hold: the driver plays always-ready instead and reports an `AXIS_DRV/TREADY_PATTERN` warning.
 
 With `tready_en = 0` the interface has no TREADY. The transmitter driver and the monitor take it as HIGH (spec section 3.1.1), so every cycle with TVALID HIGH is a transfer. The receiver driver does not drive the wire and plays no pattern, and `put_tready_pattern` only reports a warning.
 

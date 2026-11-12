@@ -70,11 +70,6 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 	// fetching the next item.
 	rand int unsigned delay_until_next_trans;
 
-	// Optional per-transaction TREADY override. Non-empty `cycles` replaces
-	// the receiver's current pattern when this trans is processed; leave
-	// `cycles` empty (size 0) to keep the existing pattern.
-	ovip_axi_stream_ready_pattern_t tready_pattern;
-
 	// ------------------------------------------------------------------------
 	// Constraints.
 	// ------------------------------------------------------------------------
@@ -201,7 +196,6 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 		min_delay_between_beats = tr.min_delay_between_beats;
 		max_delay_between_beats = tr.max_delay_between_beats;
 		delay_until_next_trans  = tr.delay_until_next_trans;
-		tready_pattern          = tr.tready_pattern;
 	endfunction : do_copy
 
 

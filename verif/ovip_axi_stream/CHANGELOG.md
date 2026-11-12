@@ -70,6 +70,13 @@ breaks are called out explicitly in their changelog entry.
   variable, or prints them with an integer format, has to use `realtime`
   and `%t` or `%f`.
 
+### Removed -- VIP
+
+- The field `tready_pattern` of `ovip_axi_stream_trans`. Nothing read it:
+  a pattern set there never reached the receiver. The README named it as a
+  third route to set a TREADY pattern. Use `cfg.default_tready_pattern` or
+  `put_tready_pattern` of the receiver's slave driver.
+
 ### Fixed -- VIP
 
 - The monitor kept one open packet for the whole channel. Interleaved
