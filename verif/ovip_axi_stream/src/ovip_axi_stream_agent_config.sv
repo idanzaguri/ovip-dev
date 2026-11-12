@@ -57,16 +57,16 @@ class ovip_axi_stream_agent_config extends uvm_object;
 	// check every lane inside the configured widths.
 	bit check_undefined_data_lanes = 0;
 
-	// Initiate every idle cycle with X-free defaults (helps adjacent assertions
-	// and waveform readability). On by default.
+	// No effect in this version: no driver reads it. Meant to drive X-free
+	// values in every idle cycle.
 	bit drive_reset_values_when_idle = 1;
 
-	// Cap on the number of outstanding-but-unfinished transactions the monitor
-	// will hold mid-packet before flagging an error. 0 = unlimited.
+	// No effect in this version: the monitor does not read it and has no cap
+	// on open packets. Meant as a cap on the packets the monitor holds open.
 	int num_outstanding_transactions = 0;
 
-	// Soft per-transaction timeout used by the monitor's incomplete-trans
-	// watchdog (microseconds; 0 = no watchdog).
+	// No effect in this version: the monitor does not read it and has no
+	// watchdog. Meant as a timeout for an open packet, in microseconds.
 	int tr_timeout_us = 50;
 
 	// Receiver-side default TREADY pattern. Same struct shape as ovip_axi's

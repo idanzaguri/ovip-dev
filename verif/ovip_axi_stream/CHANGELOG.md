@@ -159,6 +159,11 @@ breaks are called out explicitly in their changelog entry.
   a test may call `stop_sequences()` on the transmitter's sequencer, and
   that `put_tready_pattern` belongs in a thread synchronized to the
   clocking block.
+- The comments of `drive_reset_values_when_idle`,
+  `num_outstanding_transactions` and `tr_timeout_us` in
+  `ovip_axi_stream_agent_config` described a driver behavior, a cap on
+  open packets and a watchdog. Nothing reads the three fields. Each
+  comment now says that the field has no effect in this version.
 
 ### Added -- testbench
 
