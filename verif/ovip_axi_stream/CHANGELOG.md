@@ -62,6 +62,12 @@ breaks are called out explicitly in their changelog entry.
   the level of its last index (`'{0}` held TREADY LOW). It is played as
   always ready, with the `AXIS_DRV/TREADY_PATTERN` warning. To hold TREADY
   LOW use `'{1}` with `loop = 0`.
+- `tvalid_assert_time`, `first_beat_time` and `last_beat_time` of
+  `ovip_axi_stream_trans` are `realtime` and the monitor fills them from
+  `$realtime`. They were `time` and held `$time`, which the 1 ns time unit
+  of the package rounds to whole ns. Code that copies them into a `time`
+  variable, or prints them with an integer format, has to use `realtime`
+  and `%t` or `%f`.
 
 ### Fixed -- VIP
 

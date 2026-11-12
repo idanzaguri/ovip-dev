@@ -51,9 +51,9 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 
 	// Observability timestamps, all sampled at handshake (valid && ready) and
 	// at the moment tvalid first goes HIGH.
-	time tvalid_assert_time;
-	time first_beat_time;
-	time last_beat_time;
+	realtime tvalid_assert_time;
+	realtime first_beat_time;
+	realtime last_beat_time;
 
 	// ------------------------------------------------------------------------
 	// Timing knobs (rand, soft-bounded).

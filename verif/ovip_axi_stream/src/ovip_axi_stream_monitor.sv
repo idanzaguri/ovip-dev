@@ -415,8 +415,8 @@ task ovip_axi_stream_monitor::bus_monitor();
 			tr = ovip_axi_stream_trans::type_id::create("axis_tr");
 			tr.bus_width           = cfg.tdata_width;
 			tr.tuser_bits_per_byte = cfg.tuser_bits_per_byte;
-			tr.tvalid_assert_time  = $time; // best-effort -- exact assert time tracked by stability_check
-			tr.first_beat_time     = $time;
+			tr.tvalid_assert_time  = $realtime; // best-effort -- exact assert time tracked by stability_check
+			tr.first_beat_time     = $realtime;
 			open_tr[key] = tr;
 			analysis_port_cont.write(tr);
 		end
@@ -428,7 +428,7 @@ task ovip_axi_stream_monitor::bus_monitor();
 
 		if(is_packet_done())
 		begin
-			tr.last_beat_time = $time;
+			tr.last_beat_time = $realtime;
 			close_and_publish(tr);
 			open_tr.delete(key);
 			prev_tr = null;
