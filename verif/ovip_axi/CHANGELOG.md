@@ -265,6 +265,14 @@ breaks are called out explicitly in their changelog entry.
   beats of the first send past its own: sent with 4 beats and then with 2,
   it came back with 4. The driver now clears `data_beats` of every read it
   accepts.
+- `ovip_axi_simple_wr_bursts_seq` and `ovip_axi_simple_rd_bursts_seq` drew
+  a burst with no `addr` at a fully random address. An INCR burst then
+  crossed a 4KB page when the address was near the page end, and a WRAP
+  burst was not aligned to its beat size, and the monitors reported both.
+  The random address now keeps an INCR burst inside its 4KB page and
+  aligns a WRAP burst to its beat size. An INCR burst longer than 4KB
+  cannot fit: it starts at the page start, with a `BAD_USE` warning. An
+  `addr` that the caller gives is used as it is.
 
 ### Added -- testbench
 
@@ -296,7 +304,9 @@ breaks are called out explicitly in their changelog entry.
   beats through `ovip_axi_simple_wr_bursts_seq`, INCR and FIXED, at an
   offset below, at and above half the beat. It checks the strobes of the
   short beats and the bytes in the memory. Then six reads through
-  `ovip_axi_simple_rd_bursts_seq` on agents with 2 read ID bits.
+  `ovip_axi_simple_rd_bursts_seq` on agents with 2 read ID bits. Then
+  writes and reads with no `addr`, INCR of 256 beats and WRAP of 16, each
+  inside its 4KB page or aligned to its beat.
 - `ovip_axi_master_item_test`: reads built by hand with one `data_delay`
   entry per beat complete with the bytes of the memory. The example of the
   README section "Byte-Lane Alignment" gives the WDATA and WSTRB that the

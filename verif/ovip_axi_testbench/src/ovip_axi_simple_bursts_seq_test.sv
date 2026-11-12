@@ -19,6 +19,12 @@
 // so on, and the agents of this test have 2 read ID bits. Six reads must go
 // out with the IDs 0, 1, 2, 3, 0, 1 and come back with the bytes of the
 // memory.
+//
+// Random addresses. With no addr given, the sequences pick an address that
+// keeps an INCR burst inside its 4KB page and a WRAP burst aligned to its
+// beat size. The test sends 16 INCR writes and 16 INCR reads of 256 beats
+// (2KB), and 16 WRAP writes and 16 WRAP reads of 16 beats, and checks the
+// address of each. The monitors report a 4KB crossing and an unaligned WRAP.
 
 class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 
@@ -147,6 +153,35 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 		expect_ok(id_seen[0] && id_seen[1] && id_seen[2] && id_seen[3], "the six reads used the four read IDs");
 	endtask : more_reads_than_ids
 
+	// The address of a burst of the random_addresses round
+	function void check_burst_addr(ovip_axi_trans tr, string what);
+		longint unsigned beat  = longint'(1) << tr.size;
+		longint unsigned first = (tr.addr & 'hFFF) & ~(beat - 1);
+		if(tr.burst == OVIP_AXI_BURST_WRAP)
+			expect_ok(tr.addr % beat == 0, $sformatf("%s at 0x%0x: not aligned to its %0dB beats", what, tr.addr, beat));
+		else
+			expect_ok(first + (tr.len + 1) * beat <= 'h1000,
+				$sformatf("%s at 0x%0x: %0d beats of %0dB cross the 4KB page", what, tr.addr, tr.len + 1, beat));
+	endfunction : check_burst_addr
+
+	// Writes and reads with no addr given, of `len`+1 beats of the bus width
+	task random_addresses(ovip_axi_burst_t burst, int len);
+		ovip_axi_simple_wr_bursts_seq wr = ovip_axi_simple_wr_bursts_seq::type_id::create("wr");
+		ovip_axi_simple_rd_bursts_seq rd = ovip_axi_simple_rd_bursts_seq::type_id::create("rd");
+		wr.num_trans = 16;
+		wr.burst     = burst;
+		wr.min_burst_len = len;
+		wr.max_burst_len = len;
+		rd.num_trans = 16;
+		rd.burst     = burst;
+		rd.min_burst_len = len;
+		rd.max_burst_len = len;
+		wr.start(master_agent.sqr);
+		rd.start(master_agent.sqr);
+		foreach(wr.tr_pool[k]) check_burst_addr(wr.tr_pool[k], {burst.name(), " write with a random address"});
+		foreach(rd.tr_pool[k]) check_burst_addr(rd.tr_pool[k], {burst.name(), " read with a random address"});
+	endtask : random_addresses
+
 	task main_phase(uvm_phase phase);
 		// {AxSIZE, offset}: below, at and above half the beat
 		int combos[7][2] = '{'{1, 1}, '{2, 1}, '{2, 2}, '{2, 3}, '{3, 1}, '{3, 4}, '{3, 7}};
@@ -163,6 +198,8 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 		end
 
 		more_reads_than_ids();
+		random_addresses(OVIP_AXI_BURST_INCR, 255);
+		random_addresses(OVIP_AXI_BURST_WRAP, 15);
 
 		#100ns;
 		`uvm_info("SIMPLE_SEQ", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
