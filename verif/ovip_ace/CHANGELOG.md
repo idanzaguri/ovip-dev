@@ -195,6 +195,11 @@ breaks are called out explicitly in their changelog entry.
 - Comments: `ovip_ace_types.sv` no longer says that `check_config` flags a
   barrier AxBAR, and the header of `ovip_ace_slave_driver.sv` no longer
   describes a RACK / WACK counter that the file does not have.
+- `analysis_port_cont` of the monitor got a new transaction when it was
+  created, before its type and its first phase were sampled, so a
+  subscriber saw every write as a read with empty fields. The item is
+  written after its first phase now, through the `send_new_transaction`
+  hook that `ovip_axi_monitor` has for it.
 
 ## [0.1.2] -- 2026-10-26
 

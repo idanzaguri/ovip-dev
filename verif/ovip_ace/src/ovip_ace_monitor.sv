@@ -126,7 +126,9 @@ endfunction : report_phase
 function ovip_axi_trans ovip_ace_monitor::new_transaction();
 	ovip_ace_trans tr = ovip_ace_trans::type_id::create($sformatf("ace_tr_%0d", ++transaction_counter));
 	tr.bus_width = cfg.bus_width;
-	analysis_port_cont.write(tr);
+	// analysis_port_cont gets the item from send_new_transaction(), when its
+	// first phase is sampled
+	new_tr_for_analysis_port_cont = tr;
 	return tr;
 endfunction : new_transaction
 
