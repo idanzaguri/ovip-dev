@@ -201,12 +201,20 @@ function ovip_axi_data_t ovip_axi_master_driver::idle_value(int bits = 64);
 	return v;
 endfunction : idle_value
 
+// Only the channels of cfg.interface_type: the master does not drive the
+// wires of a channel that its interface does not have.
 function void ovip_axi_master_driver::drive_reset_values();
-	vif.master_cb.arvalid <= 0;
-	vif.master_cb.awvalid <= 0;
-	vif.master_cb.wvalid  <= 0;
-	vif.master_cb.bready <= 0;
-	vif.master_cb.rready <= 0;
+	if(cfg.interface_type != OVIP_AXI_WRITE_ONLY_INTERFACE)
+	begin
+		vif.master_cb.arvalid <= 0;
+		vif.master_cb.rready  <= 0;
+	end
+	if(cfg.interface_type != OVIP_AXI_READ_ONLY_INTERFACE)
+	begin
+		vif.master_cb.awvalid <= 0;
+		vif.master_cb.wvalid  <= 0;
+		vif.master_cb.bready  <= 0;
+	end
 endfunction : drive_reset_values
 
 // ----------------------------------------------------------------- //

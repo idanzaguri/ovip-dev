@@ -273,6 +273,11 @@ breaks are called out explicitly in their changelog entry.
   aligns a WRAP burst to its beat size. An INCR burst longer than 4KB
   cannot fit: it starts at the page start, with a `BAD_USE` warning. An
   `addr` that the caller gives is used as it is.
+- At reset the master driver and the slave driver drove the VALID and
+  READY of all five channels to 0, also on an agent whose
+  `interface_type` is read-only or write-only. Such an agent drove the
+  wires of channels it does not have, where another component may drive
+  them. Each driver now drives only the channels of its `interface_type`.
 
 ### Added -- testbench
 
@@ -327,7 +332,8 @@ breaks are called out explicitly in their changelog entry.
   taken with a 4B or 8B bus only. The agent has its type name in the
   factory. A clone of a config with every field away from its default has
   every value. An unset `bus_width` or `addr_width` and each depth at 0
-  give their error.
+  give their error. The two agents of the test have a read-only interface,
+  and the VALID and READY wires of the write channels stay Z.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors

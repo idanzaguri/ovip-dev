@@ -16,6 +16,11 @@
 //
 // Unset fields. check_config() reports an unset bus_width or addr_width and
 // a depth below 1.
+//
+// A read-only interface. Both agents of this test have
+// OVIP_AXI_READ_ONLY_INTERFACE, so neither driver drives the VALID and
+// READY wires of the write channels, also not with reset values: they stay
+// Z. (On Verilator, which has no Z, the check does not run.)
 
 class ovip_axi_agent_config_test extends ovip_axi_base_test;
 
@@ -26,6 +31,12 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 	function new(string name = "ovip_axi_agent_config_test", uvm_component parent);
 		super.new(name, parent);
 	endfunction : new
+
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		master_cfg.interface_type = OVIP_AXI_READ_ONLY_INTERFACE;
+		slave_cfg.interface_type  = OVIP_AXI_READ_ONLY_INTERFACE;
+	endfunction : build_phase
 
 	function void expect_ok(bit ok, string what);
 		if(ok) checks++;
@@ -242,6 +253,18 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		expect_ok(factory.find_wrapper_by_name("ovip_axi_agent") != null, "the factory has no type of the name ovip_axi_agent");
 	endfunction : agent_factory_name
 
+	task read_only_interface();
+		repeat(2) @(master_vif.monitor_cb);
+`ifndef VERILATOR
+		expect_ok(master_vif.awvalid === 1'bz, $sformatf("read-only master: AWVALID is %b, nothing should drive it", master_vif.awvalid));
+		expect_ok(master_vif.wvalid  === 1'bz, $sformatf("read-only master: WVALID is %b, nothing should drive it",  master_vif.wvalid));
+		expect_ok(master_vif.bready  === 1'bz, $sformatf("read-only master: BREADY is %b, nothing should drive it",  master_vif.bready));
+		expect_ok(slave_vif.awready  === 1'bz, $sformatf("read-only slave: AWREADY is %b, nothing should drive it",  slave_vif.awready));
+		expect_ok(slave_vif.wready   === 1'bz, $sformatf("read-only slave: WREADY is %b, nothing should drive it",   slave_vif.wready));
+		expect_ok(slave_vif.bvalid   === 1'bz, $sformatf("read-only slave: BVALID is %b, nothing should drive it",   slave_vif.bvalid));
+`endif
+	endtask : read_only_interface
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -251,6 +274,7 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		agent_factory_name();
 		copy_all();
 		unset_fields();
+		read_only_interface();
 
 		`uvm_info("CFG_TEST", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
 		phase.drop_objection(this);
