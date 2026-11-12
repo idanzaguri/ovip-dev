@@ -6,6 +6,8 @@
 // directory, through 8 writes and their read-backs with 3 wait states each.
 //   - A line of ovip_apb_trans::log_line() has its waits column and its
 //     setup_time column where their names start in log_header().
+//   - The resp column of an OKAY transfer starts with OKAY where "resp"
+//     starts in the header, and convert2string() has "resp=OKAY".
 //   - The time stamps of a transaction are in ns with their fraction: a
 //     setup_time of 7.5 is printed as 7.500ns.
 //   - The loggers print the times themselves and leave the %t format of
@@ -107,6 +109,13 @@ class ovip_apb_trans_log_test extends ovip_apb_base_test;
 			check_columns("log_line()", tr.log_header(), line);
 			if(find(line, " 7.500ns") < 0)
 				`uvm_error("LOG_TEST", $sformatf("a setup_time of 7.5 ns is not in the log line as 7.500ns: '%s'", line))
+			begin
+				int resp_pos = find(tr.log_header(), "resp");
+				if(line.substr(resp_pos, resp_pos + 3) != "OKAY")
+					`uvm_error("LOG_TEST", $sformatf("the resp column of an OKAY transfer does not start with OKAY under its name: '%s'", line))
+				if(find(tr.convert2string(), "resp=OKAY ") < 0)
+					`uvm_error("LOG_TEST", $sformatf("convert2string() of an OKAY transfer has no 'resp=OKAY': '%s'", tr.convert2string()))
+			end
 		end
 
 		// the %t format of tb.sv

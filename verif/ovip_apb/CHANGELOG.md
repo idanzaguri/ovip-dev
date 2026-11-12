@@ -153,6 +153,11 @@ breaks are called out explicitly in their changelog entry.
   the PADDR width warning of the master driver. Both now say what a
   sequence has to constrain: `addr` inside `addr_width` and aligned, and
   on a narrow bus `wdata` and `strb`. The README has an example.
+- `log_line()` of `ovip_apb_trans` printed the resp of an OKAY transfer as
+  "  OKAY" on Verilator, and `convert2string()` printed "resp=  OKAY" and
+  "APB  READ" on every simulator. A conditional of two string literals of
+  different length is a packed value of the longer width, so the shorter
+  one got leading zero bytes. Both functions use `string` operands now.
 
 ### Added -- testbench
 
@@ -197,7 +202,8 @@ breaks are called out explicitly in their changelog entry.
   names in `log_header()`, a `setup_time` of 7.5 must be logged as
   7.500ns, and `%t` must keep the format that `tb.sv` set. The test also
   reads the two log files back, the header and one line per transfer
-  (not on Verilator).
+  (not on Verilator). The resp column of an OKAY line starts with OKAY
+  under its name, and `convert2string()` has "resp=OKAY".
 - `ovip_apb_reset_on_setup_test`: a reset sampled on the same edge as a
   SETUP cycle, from IDLE and back to back, each on an even and on an odd
   clock cycle. Neither monitor may publish that SETUP on

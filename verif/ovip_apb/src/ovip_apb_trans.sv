@@ -159,8 +159,8 @@ class ovip_apb_trans extends uvm_sequence_item;
 
 	virtual function string convert2string();
 		return $sformatf("(%s) APB %s addr=0x%0h data=0x%0h strb=0x%0h prot=%0h resp=%s waits=%0d",
-			get_name(), write ? "WRITE" : "READ", addr, write ? wdata : rdata, strb, prot,
-			slverr ? "SLVERR" : "OKAY", num_wait_states);
+			get_name(), write ? string'("WRITE") : string'("READ"), addr, write ? wdata : rdata, strb, prot,
+			slverr ? string'("SLVERR") : string'("OKAY"), num_wait_states);
 	endfunction : convert2string
 
 
@@ -181,7 +181,7 @@ class ovip_apb_trans extends uvm_sequence_item;
 			$sformatf("%0h", write ? wdata : rdata),
 			$sformatf("%0h", strb),
 			$sformatf("%0h", prot),
-			slverr ? "SLVERR" : "OKAY",
+			slverr ? string'("SLVERR") : string'("OKAY"),
 			num_wait_states,
 			$sformatf("%0.3fns", setup_time));
 	endfunction : log_line
