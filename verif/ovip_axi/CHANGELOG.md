@@ -254,6 +254,12 @@ breaks are called out explicitly in their changelog entry.
   gave a config with every field at its default. They carry every field
   now, `check_undefined_data_lanes` and `allow_wdata_out_of_aw_order`
   among them.
+- `check_config` took a config with no `bus_width` or no `addr_width`
+  (both have no default) and a scheduler depth of 0 or less. It reports
+  each of them with `AXI_CFG` now. The checks that a depth is 1 on
+  AXI4-Lite, and on an AXI4 master, report a depth above 1 only, so a
+  depth of 0 gets one error. On AXI4-Lite an unset `bus_width` gets the
+  new error only, not the one for a width other than 4B or 8B.
 
 ### Added -- testbench
 
@@ -304,7 +310,8 @@ breaks are called out explicitly in their changelog entry.
   A new config is AXI3 with the full interface, and an AXI4-Lite config is
   taken with a 4B or 8B bus only. The agent has its type name in the
   factory. A clone of a config with every field away from its default has
-  every value.
+  every value. An unset `bus_width` or `addr_width` and each depth at 0
+  give their error.
 - `ovip_axi3_burst_len_test`: on AXI3 agents a byte stream goes in bursts
   of 16 beats at most, a burst of 16 beats completes, and a write and a
   read of 32 beats give the driver's warning, the error of both monitors

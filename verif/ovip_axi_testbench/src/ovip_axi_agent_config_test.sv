@@ -13,6 +13,9 @@
 // so get_type_name() gives it and an override by name finds it.
 //
 // copy() and clone(). A clone of a config has every field of the original.
+//
+// Unset fields. check_config() reports an unset bus_width or addr_width and
+// a depth below 1.
 
 class ovip_axi_agent_config_test extends ovip_axi_base_test;
 
@@ -196,6 +199,43 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		expect_ok(dst.default_bready_pattern.cycles == src.default_bready_pattern.cycles && dst.default_bready_pattern.loop == src.default_bready_pattern.loop, "clone() lost default_bready_pattern");
 	endfunction : copy_all
 
+	// An unset bus_width or addr_width, and every depth at 0, each give
+	// their error. AXI4-Lite gives no second error for the same value.
+	function void unset_fields();
+		ovip_axi_agent_config cfg;
+		string errors[$];
+		string depths[$] = '{"wr_out_of_order_depth", "wr_resp_out_of_order_depth", "rd_out_of_order_depth", "wr_interleave_depth", "rd_interleave_depth"};
+		foreach(depths[ii])
+		begin
+			cfg = good_cfg("depth");
+			case(ii)
+				0: cfg.wr_out_of_order_depth      = 0;
+				1: cfg.wr_resp_out_of_order_depth = 0;
+				2: cfg.rd_out_of_order_depth      = 0;
+				3: cfg.wr_interleave_depth        = 0;
+				4: cfg.rd_interleave_depth        = 0;
+			endcase
+			errors.delete();
+			errors.push_back({"AXI_CFG.*", depths[ii], "\\(0\\) must be 1 or more"});
+			expect_errors(cfg, errors, {depths[ii], " 0 on AXI4"});
+			cfg.protocol_type = OVIP_PROTOCOL_AXI4_LITE;
+			expect_errors(cfg, errors, {depths[ii], " 0 on AXI4-Lite"});
+		end
+
+		cfg = ovip_axi_agent_config::type_id::create("no_widths");
+		errors.delete();
+		errors.push_back("AXI_CFG.*bus_width is not set");
+		errors.push_back("AXI_CFG.*addr_width\\(0\\) is not set");
+		expect_errors(cfg, errors, "bus_width and addr_width unset");
+
+		cfg = good_cfg("lite_no_bus");
+		cfg.protocol_type = OVIP_PROTOCOL_AXI4_LITE;
+		cfg.bus_width     = ovip_axi_bus_width_t'(0);
+		errors.delete();
+		errors.push_back("AXI_CFG.*bus_width is not set");
+		expect_errors(cfg, errors, "bus_width unset on AXI4-Lite");
+	endfunction : unset_fields
+
 	function void agent_factory_name();
 		uvm_factory factory = uvm_factory::get();
 		expect_ok(master_agent.get_type_name() == "ovip_axi_agent", {"the type name of the agent is ", master_agent.get_type_name()});
@@ -210,6 +250,7 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		lite_bus_width();
 		agent_factory_name();
 		copy_all();
+		unset_fields();
 
 		`uvm_info("CFG_TEST", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)
 		phase.drop_objection(this);

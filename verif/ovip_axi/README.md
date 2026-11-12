@@ -61,6 +61,12 @@ WID, which that master does not drive. A write with a non-zero AWID then
 never completes: the monitor ends the run with `AXI_MON/TIMEOUT`, or reports
 `AXI_MON/INCOMPLETE_WR_TRANS` when the test ends first.
 
+`bus_width` and `addr_width` have no default. `check_config` reports an
+agent that leaves either of them unset, and a scheduler depth
+(`wr_out_of_order_depth`, `wr_resp_out_of_order_depth`,
+`rd_out_of_order_depth`, `wr_interleave_depth`, `rd_interleave_depth`)
+below 1.
+
 ## Compile-Time Defines
 
 All defines below are passed to the simulator at compile time via `+define+NAME=VALUE` (or just `+define+NAME` for flag-style switches). The VIP supplies sensible defaults in `src/ovip_axi_defines.sv` (guarded by `` `ifndef ``), so you only need to set a define when you want to override it.
