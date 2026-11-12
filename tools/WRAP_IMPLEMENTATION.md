@@ -1,5 +1,9 @@
 # Implementing WRAP Burst Support in ovip_axi
 
+**Status: implemented.** ovip_axi supports WRAP bursts (README "Byte-Lane
+Alignment", `ovip_axi_wrap_burst_test`). This file is kept as design notes:
+the text below describes the code before WRAP support.
+
 A working guide for adding `OVIP_AXI_BURST_WRAP` support. WRAP is currently a
 hard `uvm_fatal` in several places; this document explains the AXI semantics and
 lists **every** spot that must change, by file + function (referenced by `grep`

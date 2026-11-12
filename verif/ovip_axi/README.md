@@ -512,7 +512,7 @@ The consequence:
 
 Why the get/put model? AXI is inherently pipelined, possibly out-of-order, and (on AXI3) possibly interleaved. With `get_next_item`/`item_done` the driver would have to fully complete each transaction before pulling the next one, which would defeat OOO/interleaving entirely.
 
-The recommended pattern is to extend `ovip_axi_base_master_sequence` (in `verif/ovip_axi/src/seq/`), which gives you two helpers that handle the bookkeeping:
+The recommended pattern is to extend `ovip_axi_base_master_sequence` (in `verif/ovip_axi/src/seqlib/`), which gives you two helpers that handle the bookkeeping:
 
 ```systemverilog
 class my_master_seq extends ovip_axi_base_master_sequence;
@@ -699,7 +699,7 @@ The reason the rule exists: an immediate response (BRESP on the cycle after WLAS
 
 The driver applies those delays internally between accepting your `finish_item` and driving the corresponding bus signals.
 
-`ovip_axi_base_slave_sequence` (in `verif/ovip_axi/src/seq/`) is the canonical template. It walks the read path via `populate_data_from_mem`, the write path via `write_transaction_to_mem`, and demonstrates the zero-time response pattern as well as how to use the trans's timing fields. Subclass it when you need to inject errors, custom delays, or non-default response values -- and only override the parts you care about, leaving the rest to the base.
+`ovip_axi_base_slave_sequence` (in `verif/ovip_axi/src/seqlib/`) is the canonical template. It walks the read path via `populate_data_from_mem`, the write path via `write_transaction_to_mem`, and demonstrates the zero-time response pattern as well as how to use the trans's timing fields. Subclass it when you need to inject errors, custom delays, or non-default response values -- and only override the parts you care about, leaving the rest to the base.
 
 #### When does a write commit to the backing memory?
 
@@ -721,7 +721,7 @@ seq.start(slave_agent.sqr);
 
 ## Reading further
 
-This README covers the surface most users hit day-to-day. For the edge cases -- the per-channel scheduler in `src/ovip_axi_out_of_order_queue.sv`, the per-beat lane math in `src/ovip_axi_trans.sv` (`calculate_transfer_starting_byte_lane`), the slave-sequence extension points in `src/seqlib/ovip_axi_base_slave_sequence.sv`, the monitor checks in `src/ovip_axi_monitor.sv` -- **the code is the authoritative reference**. Every source file opens with a short header explaining what it does and where to look next; following those from whichever function you're using is the fastest way to answer a question the README doesn't address. If you hit something the README *should* spell out and doesn't, an issue or PR is very welcome.
+This README covers the surface most users hit day-to-day. For the edge cases -- the per-channel scheduler in `src/ovip_axi_out_of_order_queue.sv`, the per-beat lane math in `src/ovip_axi_trans.sv` (`calculate_transfer_starting_byte_lane`), the slave-sequence extension points in `src/seqlib/ovip_axi_base_slave_sequence.sv`, the monitor checks in `src/ovip_axi_monitor.sv` -- **the code is the authoritative reference**. Some source files open with a short header that says what the file does. Reading the code from whichever function you're using is the fastest way to answer a question the README doesn't address. If you hit something the README *should* spell out and doesn't, an issue or PR is very welcome.
 
 ## License
 

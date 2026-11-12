@@ -76,13 +76,6 @@ A few open items that are well-scoped for a new contributor:
   boundary. Useful crosses: burst type × size, burst type × bus_width,
   resp × tr_type. Keep covergroups off by default -- they carry real simulation
   cost.
-- **WRAP burst support** -- currently a `uvm_fatal`; both the driver/monitor
-  implementation and the docs are missing. This work also covers byte-lane
-  auto-alignment for WRAP (the address wraps mid-burst, so the lane offset
-  per beat is non-trivial). While you're in this area, please also audit the
-  one open FIXED corner -- `burst_size == bus_width` with
-  `auto_byte_lanes_alignment = 1` -- which is documented as a known limitation
-  in the README's "Byte-Lane Alignment" section.
 - **Random values where AXI leaves them undefined, and a slave that waits for
   WVALID**: four switches, all off by default. OVIP drives zero on the lanes
   AXI leaves undefined, and zero or the last value on a channel while its VALID

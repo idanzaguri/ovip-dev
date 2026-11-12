@@ -278,6 +278,11 @@ breaks are called out explicitly in their changelog entry.
   `interface_type` is read-only or write-only. Such an agent drove the
   wires of channels it does not have, where another component may drive
   them. Each driver now drives only the channels of its `interface_type`.
+- Documentation. CONTRIBUTING listed WRAP burst support as a wanted
+  feature: WRAP is implemented, and the item is removed. The README named
+  the path of the sequences `src/seq/`: it is `src/seqlib/`. It also said
+  that every source file opens with a short header, which is not true;
+  it says "some" now.
 
 ### Added -- testbench
 

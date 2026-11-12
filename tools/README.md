@@ -7,7 +7,7 @@ Maintainer-only utilities. **Not** mirrored to the public `ovip` repo.
 | [`compile_check.py`](compile_check.py) | Builds every VIP, the combined all-VIP compile, every testbench, and the EDA Playground bundles. The fast "did I break anything?" check. Run with `python3 tools/compile_check.py`. |
 | [`bundle_for_eda.py`](bundle_for_eda.py) | Chunks a VIP into ≤100 KB files for upload to EDA Playground. Run with `python3 tools/bundle_for_eda.py --vip apb --out eda_bundle/`. |
 | [`sync_to_public.sh`](sync_to_public.sh) | Mirrors the publishable subset of this repo to the public `ovip` GitHub repo. The allowlist at the top of the script is the source of truth for what's "public". |
-| [`WRAP_IMPLEMENTATION.md`](WRAP_IMPLEMENTATION.md) | Design notes for the deferred AXI WRAP burst implementation. Working document for whoever picks up that feature. |
+| [`WRAP_IMPLEMENTATION.md`](WRAP_IMPLEMENTATION.md) | Design notes of the AXI WRAP burst implementation. WRAP is implemented; the file is kept as design notes. |
 
 The release flow that ties these together (update checks, Questa and Verilator regressions, VCS and Xcelium on EDA Playground, push, sync, tag, GitHub Release) is the `/release` skill in [`.claude/skills/release/`](../.claude/skills/release/SKILL.md); its `references/eda-playground.md` is the EDA Playground procedure.
 
