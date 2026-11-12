@@ -157,8 +157,7 @@ class ovip_apb_trans extends uvm_sequence_item;
 	endfunction : diff
 
 
-	// The direction and the response as text. Not a ?: of two string
-	// literals: on some simulators the shorter one prints with leading spaces.
+	// The direction and the response as text.
 	protected function string dir_text();
 		if(write) return "WRITE";
 		return "READ";

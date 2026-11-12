@@ -159,6 +159,10 @@ breaks are called out explicitly in their changelog entry.
   different length is a packed value of the longer width, so the shorter
   one got leading zero bytes. Both functions take the texts from two small
   functions now, `dir_text()` and `resp_text()`, which return a string.
+- The `SLAVE_SEQ/OUT_OF_RANGE` error of `ovip_apb_base_slave_sequence` took
+  "write" or "read" and its PSLVERR or OKAY text from conditionals of two
+  string literals of different length, so on VCS the shorter text printed
+  with leading spaces. Both texts are set with `if` now.
 - The stability check of the monitor compared PADDR and PSTRB in the
   ACCESS cycles with the `addr` and `strb` of the item, which hold 0 where
   the SETUP cycle had an X or a Z. So an X that stayed on PADDR or PSTRB
@@ -232,6 +236,9 @@ breaks are called out explicitly in their changelog entry.
   at the address of the errored write must hold the word it had before
   the write. The test read back another address, so a completer that
   commits an errored write passed it.
+- `ovip_apb_reset_on_setup_test` and `ovip_apb_agent_config_test` set their
+  message texts with `if`, not with a conditional of two string literals:
+  VCS printed "a reset on the        first SETUP cycle".
 
 ## [0.3.0] -- 2026-10-26
 

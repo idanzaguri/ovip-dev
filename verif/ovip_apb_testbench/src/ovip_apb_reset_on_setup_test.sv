@@ -67,9 +67,15 @@ class ovip_apb_reset_on_setup_test extends ovip_apb_base_test;
 	task reset_on_setup(bit b2b, bit odd_cycle);
 		ovip_apb_two_writes_seq seq  = ovip_apb_two_writes_seq::type_id::create("seq");
 		ovip_apb_simple_rw_seq  post = ovip_apb_simple_rw_seq::type_id::create("post");
-		string what = $sformatf("a reset on the %s SETUP cycle, on an %s clock cycle", b2b ? "back-to-back" : "first", odd_cycle ? "odd" : "even");
+		string slot   = "first";
+		string parity = "even";
+		string what;
 		int n_req, n_comp;
 		bit seq_done = 0;
+
+		if(b2b)       slot   = "back-to-back";
+		if(odd_cycle) parity = "odd";
+		what = $sformatf("a reset on the %s SETUP cycle, on an %s clock cycle", slot, parity);
 
 		// from IDLE, so the first write starts with a rise of PSEL
 		repeat(2) @(posedge vif.pclk);

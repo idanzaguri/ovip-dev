@@ -355,10 +355,12 @@ class ovip_axi_bytestream_test extends ovip_axi_base_test;
 	endtask : empty_round
 
 	task main_phase(uvm_phase phase);
+		string lite_note = "";
 		super.main_phase(phase);
 		phase.raise_objection(this);
+		if(lite) lite_note = ", AXI4-Lite";
 		`uvm_info("BYTESTREAM", $sformatf("bus %s, auto byte lane alignment master %0d slave %0d%s", master_cfg.bus_width.name(),
-			master_cfg.auto_byte_lanes_alignment, slave_cfg.auto_byte_lanes_alignment, lite ? ", AXI4-Lite" : ""), UVM_LOW)
+			master_cfg.auto_byte_lanes_alignment, slave_cfg.auto_byte_lanes_alignment, lite_note), UVM_LOW)
 		for(int r = 0; r < 3; r++) incr_round(r);
 		if(!lite)
 		begin

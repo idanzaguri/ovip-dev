@@ -303,6 +303,10 @@ breaks are called out explicitly in their changelog entry.
   `data_beats`, and above a beat's window the bits of `data_beats` above
   the beat's bytes. Only the lanes below a shifted beat are zero. The
   text says that now. The driver is not changed.
+- On a port that is not AXI3, the `AXI_MON/BRESP` error of the monitor
+  ended with 102 spaces on VCS. Its AXI3 note was a conditional of the note
+  and an empty string literal, which is a packed value as wide as the note.
+  The note is set with `if` now.
 
 ### Added -- testbench
 
@@ -404,6 +408,9 @@ breaks are called out explicitly in their changelog entry.
   `ovip_axi_mid_test_reset_async_valid_test` set
   `protocol_type = OVIP_PROTOCOL_AXI4` on both agents. Their bursts of 65
   and 64 beats are AXI4 traffic, and they ran on the default AXI3.
+- `ovip_axi_bytestream_test` sets the ", AXI4-Lite" part of its first
+  message with `if`, not with a conditional of two string literals: on VCS
+  the full AXI4 run printed 11 spaces there.
 
 ## [0.5.0] -- 2026-10-26
 

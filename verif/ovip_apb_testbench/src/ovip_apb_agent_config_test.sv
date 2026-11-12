@@ -86,9 +86,16 @@ class ovip_apb_agent_config_test extends ovip_apb_base_test;
 			`uvm_info("CFG_TEST", "a clone of the config has the 18 fields of the original", UVM_LOW)
 
 		if(comp_agent.get_is_active() != UVM_PASSIVE || comp_agent.slave_drv != null || comp_agent.slave_sqr != null || comp_agent.mon.response_req_port != null)
+		begin
+			string drv  = "built";
+			string sqr  = "built";
+			string port = "built";
+			if(comp_agent.slave_drv == null)             drv  = "null";
+			if(comp_agent.slave_sqr == null)             sqr  = "null";
+			if(comp_agent.mon.response_req_port == null) port = "null";
 			`uvm_error("CFG_TEST", $sformatf("the completer's cfg.is_active is %s, but the agent has get_is_active() = %s, slave_drv %s, slave_sqr %s, and its monitor a response_req_port that is %s",
-				comp_cfg.is_active.name(), comp_agent.get_is_active().name(), comp_agent.slave_drv == null ? "null" : "built",
-				comp_agent.slave_sqr == null ? "null" : "built", comp_agent.mon.response_req_port == null ? "null" : "built"))
+				comp_cfg.is_active.name(), comp_agent.get_is_active().name(), drv, sqr, port))
+		end
 
 		phase.drop_objection(this);
 	endtask

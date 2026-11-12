@@ -172,10 +172,13 @@ class ovip_apb_base_slave_sequence extends uvm_sequence#(ovip_apb_trans);
 			// outside the memory's valid ranges: PSLVERR, the memory untouched
 			if(!req.slverr && !request_in_range(req))
 			begin
+				string dir    = "read";
+				string answer = "answering OKAY (this agent has no PSLVERR)";
+				if(req.write)                  dir    = "write";
+				if(p_sequencer.cfg.pslverr_en) answer = "answering PSLVERR";
 				if(report_out_of_range)
 					`uvm_error("SLAVE_SEQ/OUT_OF_RANGE", $sformatf("%s: %s at 0x%0h touches an address outside the memory's %0d valid range(s): %s, memory untouched",
-						p_sequencer.get_full_name(), req.write ? "write" : "read", req.addr, mem.num_valid_ranges(),
-						p_sequencer.cfg.pslverr_en ? "answering PSLVERR" : "answering OKAY (this agent has no PSLVERR)"))
+						p_sequencer.get_full_name(), dir, req.addr, mem.num_valid_ranges(), answer))
 				req.slverr = 1'b1;
 			end
 
