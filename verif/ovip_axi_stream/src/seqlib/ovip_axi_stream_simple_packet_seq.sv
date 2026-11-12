@@ -17,8 +17,8 @@ class ovip_axi_stream_simple_packet_seq extends ovip_axi_stream_base_master_sequ
 	rand int beats_per_packet = 1;
 	rand int lens[$];
 
-	// Per-packet TID / TDEST values; if shorter than num_packets, the last
-	// element is reused for the remaining packets. Default leaves them at 0.
+	// Per-packet TID / TDEST values; if shorter than num_packets, the
+	// remaining packets get 0. Default leaves them at 0.
 	rand ovip_axi_stream_id_t   ids[$];
 	rand ovip_axi_stream_dest_t dests[$];
 

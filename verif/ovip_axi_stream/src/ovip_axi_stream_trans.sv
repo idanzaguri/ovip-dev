@@ -40,17 +40,19 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 	bit monitor_error;
 	int burst_index;
 
-	// Snapshot of the agent's bus width in bytes (= cfg.tdata_width). The
-	// monitor / driver fills this from cfg so per-beat decoders can iterate
-	// only over the live byte lanes.
+	// Snapshot of the agent's bus width in bytes (= cfg.tdata_width). Only
+	// the monitor fills it, from cfg, so per-beat decoders can iterate only
+	// over the live byte lanes. The drivers do not read or set it.
 	int bus_width;
 
-	// Snapshot of the per-byte TUSER size, also from cfg. Used by
-	// get_tuser_for_byte() and by the master driver when packing user_beats.
+	// Snapshot of the per-byte TUSER size (= cfg.tuser_bits_per_byte). Only
+	// the monitor fills it. Used by get_tuser_for_byte().
 	int tuser_bits_per_byte;
 
-	// Observability timestamps, all sampled at handshake (valid && ready) and
-	// at the moment tvalid first goes HIGH.
+	// Timestamps, filled by the monitor from $realtime. tvalid_assert_time
+	// and first_beat_time are both the time of the first handshake (TVALID
+	// and TREADY HIGH) of the packet, not of the TVALID rise. last_beat_time
+	// is the time of the last handshake of the packet.
 	realtime tvalid_assert_time;
 	realtime first_beat_time;
 	realtime last_beat_time;
@@ -134,8 +136,9 @@ class ovip_axi_stream_trans extends uvm_sequence_item;
 	//   - TKEEP absent  -> every byte is transported (keep_beats[*][b] == 1)
 	//   - TSTRB absent  -> data/position == TKEEP (spec section 3.1.2)
 	//
-	// `bus_width` (in bytes) must be set before calling -- the monitor and
-	// drivers populate it from cfg.tdata_width.
+	// `bus_width` (in bytes) must be set before calling. The monitor sets it
+	// from cfg.tdata_width on the packets it publishes. On an item that a
+	// sequence builds, the sequence sets it.
 	virtual function ovip_bytestream get_data_bytes(bit include_position_bytes = 0);
 		ovip_bytestream result;
 		if(bus_width == 0)

@@ -165,6 +165,14 @@ breaks are called out explicitly in their changelog entry.
   open packets and a watchdog. Nothing reads the three fields. Each
   comment now says that the field has no effect in this version.
 - `NOTICE` named ovip_axi in its first line. It names ovip_axi_stream now.
+- Comments. `tvalid_assert_time` of `ovip_axi_stream_trans` holds the
+  time of the first handshake of the packet, as `first_beat_time` does, not
+  the time TVALID rose; the comments in the item and in the monitor say so
+  now. The comments of `bus_width` and `tuser_bits_per_byte` said that the
+  drivers set or use them: only the monitor sets them. The comment of
+  `exit_from_reset_check` names the edges T2 and T3 of spec Figure 2-4,
+  not T1 and T2. In `ovip_axi_stream_simple_packet_seq` a packet past the
+  end of `ids` or `dests` gets 0, not the last element.
 
 ### Added -- testbench
 

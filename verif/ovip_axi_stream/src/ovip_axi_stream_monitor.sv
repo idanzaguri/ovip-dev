@@ -214,8 +214,8 @@ endtask : tvalid_low_during_reset_check
 
 
 // Spec section 2.8.2 (figure 2-4): TVALID must still be LOW at the very edge
-// where ARESETn is first sampled HIGH (T1 in the figure); it is allowed to
-// rise on the next edge (T2). This task is forked right at that T1 edge by
+// where ARESETn is first sampled HIGH (T2 in the figure); it is allowed to
+// rise on the next edge (T3). This task is forked right at that T2 edge by
 // run_phase, so we just check TVALID at the current edge -- no @cb here.
 // The edge is an exit from reset only after ARESETn was sampled LOW once: a
 // bench may hold ARESETn HIGH from time 0. Only TVALID == 1 is flagged, as in
@@ -420,7 +420,7 @@ task ovip_axi_stream_monitor::bus_monitor();
 			tr = ovip_axi_stream_trans::type_id::create("axis_tr");
 			tr.bus_width           = cfg.tdata_width;
 			tr.tuser_bits_per_byte = cfg.tuser_bits_per_byte;
-			tr.tvalid_assert_time  = $realtime; // best-effort -- exact assert time tracked by stability_check
+			tr.tvalid_assert_time  = $realtime; // the first handshake, not the TVALID rise
 			tr.first_beat_time     = $realtime;
 			open_tr[key] = tr;
 			analysis_port_cont.write(tr);
