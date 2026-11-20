@@ -9,6 +9,54 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added -- VIP
+
+- `cfg.set_check_severity(id, severity)` and `cfg.set_check_action(id, action)`
+  change how one agent reports one check. The check is named by its message
+  ID. `UVM_INFO` prints the check as a UVM_INFO line, and the action
+  `UVM_NO_ACTION` prints nothing. The agent applies the settings in
+  `connect_phase` to its monitor, its driver and its sequencer, so the
+  checks of a sequence are covered. Only the report changes: the check still
+  runs. For a bench that breaks a rule on purpose. The README section
+  "Check Reports" lists the message IDs.
+
+### Changed -- VIP
+
+- **Breaking: message IDs.** Every check has a message ID of its own, so
+  that one check can be selected by its ID. A check that shared an ID with
+  other checks has a new ID. A log filter, a `uvm_report_catcher` or a UVM
+  report override on an old ID must change.
+  - `AXI_MON/WR` and `AXI_MON/RD` are gone. Their checks are
+    `AXI_MON/AXSIZE`, `AXI_MON/BOUNDARY_4K`, `AXI_MON/AXI3_LEN`,
+    `AXI_MON/FIXED_LEN`, `AXI_MON/WRAP_ADDR`, `AXI_MON/WRAP_LEN`,
+    `AXI_MON/BURST_RESERVED`, `AXI_MON/AXCACHE_RESERVED`,
+    `AXI_MON/XLAST_POSITION` and `AXI_MON/XLAST_MISSING`. The ID no longer
+    says the direction, so the message of these checks starts with `Write:`
+    or `Read:` (the AxCACHE message names AWCACHE or ARCACHE).
+  - The EXOKAY response on AXI4-Lite was `AXI_MON` and is
+    `AXI_MON/LITE_EXOKAY`.
+  - `AXI_MON/BAD_VALIDATOR` is gone. A VALID that is high during reset is
+    `AXI_MON/VALID_IN_RESET`, and a VALID that is high on the first rising
+    clock edge after a reset is `AXI_MON/VALID_AT_RESET_EXIT`.
+  - A VALID that falls before its READY was `AXI_MON/STABILITY_CHECK` and is
+    `AXI_MON/VALID_DEASSERTED`. `AXI_MON/STABILITY_CHECK` stays for a
+    payload signal that changes.
+  - Read data interleaving above `cfg.rd_interleave_depth` was
+    `AXI_MON/RDATA` and is `AXI_MON/RD_INTERLEAVING_EXCEED`. `AXI_MON/RDATA`
+    stays for an RVALID before the AR handshake.
+  - The driver warnings `TR_CHK` are `TR_CHK/WIDTH`, `TR_CHK/DATA_BEATS`,
+    `TR_CHK/STRB_BEATS`, `TR_CHK/AXSIZE`, `TR_CHK/LITE_LEN`,
+    `TR_CHK/LITE_SIZE`, `TR_CHK/AXI3_LEN`, `TR_CHK/DATA_DELAY` and
+    `TR_CHK/INTERFACE_TYPE`.
+
+### Added -- testbench
+
+- `ovip_axi_check_reports_test`: one agent reports a check as UVM_INFO, the
+  other gives it `UVM_NO_ACTION` or leaves it, and a check that no agent
+  changed is still a UVM_ERROR of both monitors.
+- `ovip_axi_agent_config_test` checks that a clone carries the check report
+  settings.
+
 ## [0.6.0] -- 2026-11-12
 
 ### Added -- VIP

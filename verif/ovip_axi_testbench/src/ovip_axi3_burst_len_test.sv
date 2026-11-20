@@ -103,14 +103,14 @@ class ovip_axi3_burst_len_test extends ovip_axi_base_test;
 	task illegal_round();
 		ovip_axi_trans wr = new_item("wr32", OVIP_AXI_WRITE_TRANS, 'h4000, 32);
 		ovip_axi_trans rd = new_item("rd32", OVIP_AXI_READ_TRANS,  'h4000, 32);
-		ovip_mem_space_catcher warnings = new("tr_chk", "TR_CHK");   // takes the driver's warnings and counts them
+		ovip_mem_space_catcher warnings = new("tr_chk", "TR_CHK/AXI3_LEN");   // takes the driver's warnings and counts them
 
 		// each monitor reports the write and the read
 		custom_report_server.in_order = 0;
 		repeat(2)
 		begin
-			custom_report_server.expected_errors.push_back("AXI_MON/WR.*The length of an AXI3 burst must not exceed 16 \\(actual value: 32\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON/RD.*The length of an AXI3 burst must not exceed 16 \\(actual value: 32\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/AXI3_LEN\\] Write: The length of an AXI3 burst must not exceed 16 \\(actual value: 32\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/AXI3_LEN\\] Read: The length of an AXI3 burst must not exceed 16 \\(actual value: 32\\)");
 		end
 
 		wr.trust_me_i_am_an_engineer = 1;
@@ -120,7 +120,7 @@ class ovip_axi3_burst_len_test extends ovip_axi_base_test;
 		send(rd);
 		uvm_report_cb::delete(null, warnings);
 
-		expect_ok(warnings.caught == 2, $sformatf("32 beats: the master driver gave %0d TR_CHK warnings for the two items", warnings.caught));
+		expect_ok(warnings.caught == 2, $sformatf("32 beats: the master driver gave %0d TR_CHK/AXI3_LEN warnings for the two items", warnings.caught));
 		expect_ok(wr.resp == OVIP_AXI_RESP_SLVERR && rd.resp == OVIP_AXI_RESP_SLVERR,
 			$sformatf("32 beats: the write answered %s, the read %s", wr.resp.name(), rd.resp.name()));
 	endtask : illegal_round

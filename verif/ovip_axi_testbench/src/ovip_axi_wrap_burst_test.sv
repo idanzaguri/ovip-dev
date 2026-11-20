@@ -4,7 +4,7 @@
 //     addresses (both wrap-aligned and wrap-spanning). Each beat round-trips
 //     through memory and is compared against the value written.
 //   Negative scenario: a WRAP transaction with a spec-illegal length (3 beats)
-//     -- the monitor should flag it via AXI_MON/WR + AXI_MON/RD errors.
+//     -- the monitor should flag it via AXI_MON/WRAP_LEN errors.
 
 
 class ovip_axi_wrap_burst_test_seq extends ovip_axi_base_master_sequence;
@@ -133,8 +133,8 @@ class ovip_axi_wrap_burst_test extends ovip_axi_base_test;
 			seq.len       = '{2};                       // 3 beats -- illegal
 			seq.min_delay_between_beats = 0;
 			seq.max_delay_between_beats = 0;
-			custom_report_server.expected_errors.push_back("WRAP burst: length must be");
-			custom_report_server.expected_errors.push_back("WRAP burst: length must be");
+			custom_report_server.expected_errors.push_back("AXI_MON/WRAP_LEN\\] [A-Za-z]+: WRAP burst: length must be");
+			custom_report_server.expected_errors.push_back("AXI_MON/WRAP_LEN\\] [A-Za-z]+: WRAP burst: length must be");
 			seq.start(master_agent.sqr);
 		end
 		begin
@@ -143,8 +143,8 @@ class ovip_axi_wrap_burst_test extends ovip_axi_base_test;
 			seq.size  = '{OVIP_AXI_SIZE_4B};
 			seq.addr  = '{'h600};
 			seq.len   = '{2};                           // 3 beats -- illegal
-			custom_report_server.expected_errors.push_back("WRAP burst: length must be");
-			custom_report_server.expected_errors.push_back("WRAP burst: length must be");
+			custom_report_server.expected_errors.push_back("AXI_MON/WRAP_LEN\\] [A-Za-z]+: WRAP burst: length must be");
+			custom_report_server.expected_errors.push_back("AXI_MON/WRAP_LEN\\] [A-Za-z]+: WRAP burst: length must be");
 			seq.start(master_agent.sqr);
 		end
 

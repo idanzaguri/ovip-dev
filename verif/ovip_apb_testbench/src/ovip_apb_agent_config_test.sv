@@ -43,6 +43,7 @@ class ovip_apb_agent_config_test extends ovip_apb_base_test;
 		if(a.trans_log_file               != b.trans_log_file)               names.push_back("trans_log_file");
 		if(a.trans_log_combined_file      != b.trans_log_combined_file)      names.push_back("trans_log_combined_file");
 		if(a.trans_log_format             != b.trans_log_format)             names.push_back("trans_log_format");
+		if(a.check_reports == b.check_reports || a.check_reports.severities != b.check_reports.severities || a.check_reports.actions != b.check_reports.actions) names.push_back("check_reports");
 	endfunction
 
 	task main_phase(uvm_phase phase);
@@ -71,11 +72,13 @@ class ovip_apb_agent_config_test extends ovip_apb_base_test;
 		src.trans_log_file               = "a.log";
 		src.trans_log_combined_file      = "b.log";
 		src.trans_log_format             = OVIP_APB_TRANS_LOG_RAW;
+		src.set_check_severity("APB_SLAVE_SEQ/UNALIGNED_PADDR", UVM_INFO);
+		src.set_check_action("APB_MON/READ_STRB", UVM_NO_ACTION);
 
-		// the 18 fields, each away from its default
+		// the 19 fields, each away from its default
 		differing_fields(src, defaults, names);
-		if(names.size() != 18)
-			`uvm_error("CFG_TEST", $sformatf("the test must set every field away from its default; %0d of 18 differ: %p", names.size(), names))
+		if(names.size() != 19)
+			`uvm_error("CFG_TEST", $sformatf("the test must set every field away from its default; %0d of 19 differ: %p", names.size(), names))
 
 		if(!$cast(dst, src.clone()))
 			`uvm_fatal("CFG_TEST", "clone() of an ovip_apb_agent_config is not an ovip_apb_agent_config")
@@ -83,7 +86,7 @@ class ovip_apb_agent_config_test extends ovip_apb_base_test;
 		if(names.size() != 0)
 			`uvm_error("CFG_TEST", $sformatf("a clone of the config differs from it in %0d field(s): %p", names.size(), names))
 		else
-			`uvm_info("CFG_TEST", "a clone of the config has the 18 fields of the original", UVM_LOW)
+			`uvm_info("CFG_TEST", "a clone of the config has the 19 fields of the original", UVM_LOW)
 
 		if(comp_agent.get_is_active() != UVM_PASSIVE || comp_agent.slave_drv != null || comp_agent.slave_sqr != null || comp_agent.mon.response_req_port != null)
 		begin

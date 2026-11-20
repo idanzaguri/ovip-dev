@@ -16,7 +16,7 @@
 //
 // The driver takes one item per request the monitor forwards, on the same
 // clock edge, also when the requester breaks the operating states of spec
-// section 4.1 (the monitor reports that as APB_MON/FSM). It reads PSEL and
+// section 4.1 (the monitor reports that as APB_MON/FSM_...). It reads PSEL and
 // PENABLE on every cycle of the response with the monitor's own tests. A
 // cycle that is not ACCESS before the completion ends the response there,
 // and when that cycle is a SETUP cycle the driver takes the item of the new

@@ -137,16 +137,16 @@ class ovip_axi_rd_interleaving_test extends ovip_axi_rd_ooo_test;
 			seq.min_delay_between_req = 0;
 			seq.max_delay_between_req = 0;
 
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(3\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(4\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(5\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(6\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(3\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(4\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(5\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(6\\) exceeded the configured rd_interleave_depth \\(2\\)");
 			repeat(37)
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(7\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(6\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(5\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(4\\) exceeded the configured rd_interleave_depth \\(2\\)");
-			custom_report_server.expected_errors.push_back("AXI_MON.RDATA.*Read data interleaving \\(3\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(7\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(6\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(5\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(4\\) exceeded the configured rd_interleave_depth \\(2\\)");
+			custom_report_server.expected_errors.push_back("AXI_MON/RD_INTERLEAVING_EXCEED.*Read data interleaving \\(3\\) exceeded the configured rd_interleave_depth \\(2\\)");
 
 			seq.start(master_agent.sqr);
 		end

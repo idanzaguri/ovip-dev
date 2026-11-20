@@ -122,6 +122,72 @@ ACE-Lite subset of Tables D11-1 and D11-2, and the fields of `ovip_axi_trans`
 (see the [`ovip_axi` README](../ovip_axi/README.md)). No driver checks an item
 before it goes on the wire. The monitor reports what it sees there.
 
+## Check Reports
+
+A check is a rule that the VIP tests and reports as a `UVM_ERROR` or a `UVM_WARNING`. Every check has a message ID of its own, so the message ID names the check.
+
+A bench that breaks a rule on purpose changes the report of that check, for one agent, on the agent's config:
+
+```systemverilog
+// The bench drives an illegal AxDOMAIN on purpose: print the error as UVM_INFO.
+master_cfg.set_check_severity("ACE_MON/AXDOMAIN", UVM_INFO);
+// Or print nothing and count nothing.
+slave_cfg.set_check_action("ACE_MON/AXDOMAIN", UVM_NO_ACTION);
+```
+
+| `cfg` method | Meaning |
+|---|---|
+| `set_check_severity(id, severity)` | The agent reports the check `id` with `severity` (`UVM_INFO`, `UVM_WARNING`, `UVM_ERROR` or `UVM_FATAL`) in place of its default severity. |
+| `set_check_action(id, action)` | The report of the check `id` gets the UVM action `action`. `UVM_NO_ACTION` prints nothing and counts nothing. |
+
+- Give the ID as the tables below show it, without `cfg.agent_tag`. The agent adds the tag where a component uses it.
+- Call the methods before the agent's `connect_phase`, where you set the other `cfg` fields. The agent applies them in `connect_phase` to its monitor, its driver and its sequencer. A sequence reports through the sequencer it runs on, so the checks of a sequence are covered.
+- Only the report changes. The check still runs, and what it does beside the report stays.
+- The setting is per agent. The other agents report the check as before.
+- The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. Then give the full ID, with the agent tag: `M/ACE_MON/AXDOMAIN`.
+- A `UVM_FATAL` is not a check. These methods do not change it.
+- `ovip_ace_monitor` extends `ovip_axi_monitor`, and the ACE drivers extend the AXI drivers. So an ACE agent has the checks of `ovip_axi` too, with their `AXI_MON/...` and `TR_CHK/...` IDs. The [ovip_axi README](../ovip_axi/README.md#check-reports) lists them.
+
+### Monitor checks
+
+All are `UVM_ERROR`.
+
+| Message ID | The monitor reports |
+|---|---|
+| `ACE_MON/ARSNOOP_RESERVED` | A reserved ARSNOOP value. |
+| `ACE_MON/AWSNOOP_RESERVED` | A reserved AWSNOOP value. |
+| `ACE_MON/ACSNOOP_RESERVED` | A reserved ACSNOOP value. |
+| `ACE_MON/AXDOMAIN` | An AxDOMAIN value that the transaction type does not permit. |
+| `ACE_MON/CACHE_LINE_BURST` | A cache line transaction with a FIXED burst. |
+| `ACE_MON/CACHE_LINE_SIZE` | A cache line transaction that does not transfer one cache line. |
+| `ACE_MON/CACHE_LINE_ADDR` | A cache line transaction with an INCR burst whose start address is not aligned to the cache line size. |
+| `ACE_MON/ACE_LITE_TRANS` | A transaction type that an ACE-Lite master must not issue. |
+| `ACE_MON/AWUNIQUE` | A WriteEvict with AWUNIQUE low, or a WriteClean with AWUNIQUE high. |
+| `ACE_MON/WRITE_EVICT_UNSUPPORTED` | A WriteEvict while `cfg.supports_write_evict` is 0. |
+| `ACE_MON/CRRESP_DVM_DATA` | CRRESP.DataTransfer set on a DVM snoop. |
+| `ACE_MON/CRRESP_PASS_DIRTY` | CRRESP.PassDirty set with CRRESP.DataTransfer clear. |
+| `ACE_MON/CD_BEATS` | Snoop data with a number of CD beats that is not one cache line. |
+| `ACE_MON/AC_STABILITY` | An AC payload signal that changed while ACVALID waited for ACREADY. |
+| `ACE_MON/CR_STABILITY` | A CRRESP that changed while CRVALID waited for CRREADY. |
+| `ACE_MON/CD_STABILITY` | A CD payload signal that changed while CDVALID waited for CDREADY. |
+| `ACE_MON/AC_VALID_DEASSERTED` | An ACVALID that fell before ACREADY. |
+| `ACE_MON/CR_VALID_DEASSERTED` | A CRVALID that fell before CRREADY. |
+| `ACE_MON/CD_VALID_DEASSERTED` | A CDVALID that fell before CDREADY. |
+| `ACE_MON/RACK` | A RACK with no completed read that waits for it. |
+| `ACE_MON/WACK` | A WACK with no completed write that waits for it. |
+| `ACE_MON/RACK_MISSING` | A completed read that got no RACK before the test ended. |
+| `ACE_MON/WACK_MISSING` | A completed write that got no WACK before the test ended. |
+
+### Driver and sequence checks
+
+All are `UVM_ERROR`.
+
+| Message ID | Reported by | Reports |
+|---|---|---|
+| `ACE_MASTER_DRV/SNOOP` | master driver | A snoop response with CRRESP.DataTransfer set and no snoop data beats. |
+| `ACE_SLAVE_DRV/SNOOP` | slave driver | `push_snoop()` on an ACE-Lite agent. The snoop is dropped. |
+| `ACE_SEQ/MAKE_WRITE` | `ovip_ace_base_master_sequence` | `make_write()` with no data beats. |
+
 ## Compile-Time Defines
 
 | Define | Default | Meaning |
@@ -142,6 +208,8 @@ data and that the master's monitor reports the snoop. `make` to run it. (See
 the banner above for what is and is not verified.)
 
 ## Spec coverage
+
+Every check has a message ID of its own. [Check Reports](#check-reports) lists the IDs and shows how to change the report of a check for one agent.
 
 What `ovip_ace_monitor` reports, from IHI 0022H Part D:
 

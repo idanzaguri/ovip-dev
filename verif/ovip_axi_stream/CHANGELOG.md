@@ -9,6 +9,40 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added -- VIP
+
+- `cfg.set_check_severity(id, severity)` and `cfg.set_check_action(id, action)`
+  change how one agent reports one check. The check is named by its message
+  ID. `UVM_INFO` prints the check as a UVM_INFO line, and the action
+  `UVM_NO_ACTION` prints nothing. The agent applies the settings in
+  `connect_phase` to its monitor, its driver and its sequencer, so the
+  checks of a sequence are covered. Only the report changes: the check still
+  runs. For a bench that breaks a rule on purpose. The README section
+  "Check Reports" lists the message IDs.
+
+### Changed -- VIP
+
+- **Breaking: message IDs.** Every check has a message ID of its own, so
+  that one check can be selected by its ID. A check that shared an ID with
+  other checks has a new ID. A log filter, a `uvm_report_catcher` or a UVM
+  report override on an old ID must change.
+  - `AXIS_MON/RESET` is gone. A TVALID that is high during reset is
+    `AXIS_MON/VALID_IN_RESET`, and a TVALID that is high on the first clock
+    edge where ARESETn is high after a reset is
+    `AXIS_MON/VALID_AT_RESET_EXIT`.
+  - A TVALID that falls before TREADY was `AXIS_MON/STABILITY` and is
+    `AXIS_MON/VALID_DEASSERTED`. `AXIS_MON/STABILITY` stays for a payload
+    signal that changes.
+  - The warning for `put_tready_pattern` on an agent with `tready_en` 0 was
+    `AXIS_DRV/TREADY_PATTERN` and is `AXIS_DRV/TREADY_PATTERN_UNUSED`.
+    `AXIS_DRV/TREADY_PATTERN` stays for a pattern whose cycles sum to 0.
+
+### Added -- testbench
+
+- `ovip_axi_stream_check_reports_test`: the transmitter agent reports
+  `AXIS_MON/VALID_AT_RESET_EXIT` as UVM_INFO and the receiver agent gives it
+  `UVM_NO_ACTION`.
+
 ## [0.3.0] -- 2026-11-12
 
 ### Added -- VIP

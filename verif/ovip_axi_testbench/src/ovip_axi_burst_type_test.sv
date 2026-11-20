@@ -1,6 +1,6 @@
 // Verifies FIXED burst handling end-to-end. Two scenarios:
 //   1. Negative: send a FIXED burst with len > 16 (spec-illegal) and check the
-//      monitor's AXI_MON/WR + AXI_MON/RD "must not exceed 16" errors fire.
+//      monitor's AXI_MON/FIXED_LEN "must not exceed 16" errors fire.
 //   2. Positive: drive FIXED writes/reads against a FIFO-backed memory subclass
 //      (every beat goes to the same address) and check the values round-trip
 //      in order. Demonstrates that the slave-side reshape correctly preserves
@@ -110,8 +110,8 @@ class ovip_axi_burst_type_test extends ovip_axi_base_test;
 			seq.min_burst_len = seq.max_burst_len;
 			seq.min_delay_between_beats = 0;
 			seq.max_delay_between_beats = 0;
-			custom_report_server.expected_errors.push_back("The length of a FIXED burst must not exceed 16 ");
-			custom_report_server.expected_errors.push_back("The length of a FIXED burst must not exceed 16 ");
+			custom_report_server.expected_errors.push_back("AXI_MON/FIXED_LEN\\] [A-Za-z]+: The length of a FIXED burst must not exceed 16 ");
+			custom_report_server.expected_errors.push_back("AXI_MON/FIXED_LEN\\] [A-Za-z]+: The length of a FIXED burst must not exceed 16 ");
 			seq.start(master_agent.sqr);
 		end
 
@@ -122,8 +122,8 @@ class ovip_axi_burst_type_test extends ovip_axi_base_test;
 			seq.addr = '{0};   // pin to aligned addr (see above)
 			seq.max_burst_len = 16;
 			seq.min_burst_len = seq.max_burst_len;
-			custom_report_server.expected_errors.push_back("The length of a FIXED burst must not exceed 16 ");
-			custom_report_server.expected_errors.push_back("The length of a FIXED burst must not exceed 16 ");
+			custom_report_server.expected_errors.push_back("AXI_MON/FIXED_LEN\\] [A-Za-z]+: The length of a FIXED burst must not exceed 16 ");
+			custom_report_server.expected_errors.push_back("AXI_MON/FIXED_LEN\\] [A-Za-z]+: The length of a FIXED burst must not exceed 16 ");
 			seq.start(master_agent.sqr);
 		end
 

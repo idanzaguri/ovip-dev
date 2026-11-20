@@ -50,7 +50,7 @@ class ovip_apb_simple_rw_seq extends ovip_apb_base_master_sequence;
 			tr.delay_until_next_trans = max_gap ? $urandom_range(max_gap, 0) : 0;
 			send(tr);
 			if(tr.slverr)
-				`uvm_error("APB_RW_SEQ", $sformatf("unexpected SLVERR on write to 0x%0h", addr))
+				`uvm_error("APB_RW_SEQ/SLVERR", $sformatf("unexpected SLVERR on write to 0x%0h", addr))
 			if(!written.exists(addr)) addrs.push_back(addr);
 			written[addr] = tr.wdata; // last write wins on address reuse
 		end
@@ -61,9 +61,9 @@ class ovip_apb_simple_rw_seq extends ovip_apb_base_master_sequence;
 			bit slverr;
 			apb_read(addrs[ii], rdata, slverr);
 			if(slverr)
-				`uvm_error("APB_RW_SEQ", $sformatf("unexpected SLVERR on read from 0x%0h", addrs[ii]))
+				`uvm_error("APB_RW_SEQ/SLVERR", $sformatf("unexpected SLVERR on read from 0x%0h", addrs[ii]))
 			else if(rdata !== written[addrs[ii]])
-				`uvm_error("APB_RW_SEQ", $sformatf("read-back mismatch at 0x%0h: wrote 0x%0h, read 0x%0h",
+				`uvm_error("APB_RW_SEQ/MISMATCH", $sformatf("read-back mismatch at 0x%0h: wrote 0x%0h, read 0x%0h",
 					addrs[ii], written[addrs[ii]], rdata))
 		end
 	endtask

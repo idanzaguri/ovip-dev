@@ -16,6 +16,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | AXI5 parity | Not supported. The interface has no check signals, and nothing generates or checks parity. `parity_en` is read only by `check_config`, which rejects it on AXI4-Stream |
 | TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per-agent |
 | Continuous-packets profile | With `continuous_packets`, `check_config` rejects TSTRB and the monitor reports interleaved packets (`AXIS_MON/PKT_SCOPE`) and null bytes within a packet (`AXIS_MON/NULL_BYTE`) |
+| Check reports | Every check has a message ID of its own. `cfg.set_check_severity()` and `cfg.set_check_action()` change how one agent reports one check, see [Check Reports](#check-reports) |
 | Scoreboard | `ovip_axi_stream_scoreboard` with per-TID FIFOs, `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |
 
 Full list of known limitations lives in [CHANGELOG.md](CHANGELOG.md); wanted-features in [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -152,6 +153,58 @@ The drivers and the monitor see a reset at the first clock edge where their cloc
 A test that calls `stop_sequences()` on the transmitter's sequencer at a reset must call it after the master driver has seen the reset: not between the ARESETn falling edge and the next clock edge of the driver, and not in the time step of that clock edge. Two edges of `vif.master_cb` after ARESETn falls are enough. If the call comes earlier, the sequencer no longer holds the item when the driver completes it, and UVM ends the run with the fatal "Item_done() called with no outstanding requests".
 
 Call `put_tready_pattern` from a thread that is synchronized to the interface clocking block (`@(vif.slave_cb)` or `@(vif.monitor_cb)`). From a thread that waits on the raw clock edge (`@(posedge aclk)`), or that calls between two clock edges, the first element of the new pattern is one cycle short while the receiver holds the last level of a one-shot pattern. The default pattern is one-shot: with it, `'{6, 1}` gives 5 LOW cycles.
+
+## Check Reports
+
+A check is a rule that the VIP tests and reports as a `UVM_ERROR` or a `UVM_WARNING`. Every check has a message ID of its own, so the message ID names the check.
+
+A bench that breaks a rule on purpose changes the report of that check, for one agent, on the agent's config:
+
+```systemverilog
+// TVALID is high right after reset on purpose: print the error as UVM_INFO.
+tx_cfg.set_check_severity("AXIS_MON/VALID_AT_RESET_EXIT", UVM_INFO);
+// Or print nothing and count nothing.
+rx_cfg.set_check_action("AXIS_MON/VALID_AT_RESET_EXIT", UVM_NO_ACTION);
+```
+
+| `cfg` method | Meaning |
+|---|---|
+| `set_check_severity(id, severity)` | The agent reports the check `id` with `severity` (`UVM_INFO`, `UVM_WARNING`, `UVM_ERROR` or `UVM_FATAL`) in place of its default severity. |
+| `set_check_action(id, action)` | The report of the check `id` gets the UVM action `action`. `UVM_NO_ACTION` prints nothing and counts nothing. |
+
+- Give the ID as the tables below show it, without `cfg.agent_tag`. The agent adds the tag where a component uses it.
+- Call the methods before the agent's `connect_phase`, where you set the other `cfg` fields. The agent applies them in `connect_phase` to its monitor, its driver and its sequencer. A sequence reports through the sequencer it runs on, so the checks of a sequence are covered.
+- Only the report changes. The check still runs, and what it does beside the report stays.
+- The setting is per agent. The other agents report the check as before.
+- The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. Then give the full ID, with the agent tag: `TX/AXIS_MON/VALID_AT_RESET_EXIT`.
+- A `UVM_FATAL` is not a check. These methods do not change it.
+
+### Monitor checks
+
+All are `UVM_ERROR`.
+
+| Message ID | The monitor reports |
+|---|---|
+| `AXIS_MON/XZ_CHECK` | An X or a Z on a signal that must have a value while TVALID is high. |
+| `AXIS_MON/STABILITY` | A payload signal that changed while TVALID waited for TREADY. |
+| `AXIS_MON/VALID_DEASSERTED` | A TVALID that fell before TREADY. |
+| `AXIS_MON/VALID_IN_RESET` | A TVALID that is high while ARESETn is low. |
+| `AXIS_MON/VALID_AT_RESET_EXIT` | A TVALID that is high on the first clock edge where ARESETn is high after a reset. |
+| `AXIS_MON/WAKEUP` | A TWAKEUP that fell before TREADY, after it rose with TVALID. |
+| `AXIS_MON/BYTE_QUAL` | A byte with the reserved combination TKEEP 0 and TSTRB 1. |
+| `AXIS_MON/NULL_BYTE` | With `continuous_packets`: a null byte where the spec does not permit one. |
+| `AXIS_MON/PKT_SCOPE` | With `continuous_packets`: a TID or a TDEST that changed inside a packet. |
+
+### Driver checks
+
+All are `UVM_WARNING`.
+
+| Message ID | Reported by | Reports |
+|---|---|---|
+| `AXIS_DRV/TR_CHK` | master driver | A field of the item that does not fit the configured width of its signal. |
+| `AXIS_DRV` | master driver | An item with no beats. The driver ignores it. |
+| `AXIS_DRV/TREADY_PATTERN` | slave driver | A TREADY pattern whose cycles sum to 0. The driver plays always-ready. |
+| `AXIS_DRV/TREADY_PATTERN_UNUSED` | slave driver | `put_tready_pattern` on an agent with `tready_en` 0. |
 
 ## Reading further
 

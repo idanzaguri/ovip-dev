@@ -9,6 +9,43 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- `cfg.set_check_severity(id, severity)` and `cfg.set_check_action(id, action)`
+  change how one agent reports one check. The check is named by its message
+  ID. `UVM_INFO` prints the check as a UVM_INFO line, and the action
+  `UVM_NO_ACTION` prints nothing. The agent applies the settings in
+  `connect_phase` to its monitor, its driver and its sequencer, so the
+  checks of a sequence are covered. Only the report changes: the check still
+  runs. For a bench that breaks a rule on purpose. The README section
+  "Check Reports" lists the message IDs.
+
+### Changed
+
+- **Breaking: message IDs.** Every check has a message ID of its own, so
+  that one check can be selected by its ID. A check that shared an ID with
+  other checks has a new ID. A log filter, a `uvm_report_catcher` or a UVM
+  report override on an old ID must change.
+  - The errors `ACE_MON/RD`, `ACE_MON/WR` and `ACE_MON/SNOOP` are gone. The
+    checks are `ACE_MON/ARSNOOP_RESERVED`, `ACE_MON/AWSNOOP_RESERVED`,
+    `ACE_MON/ACSNOOP_RESERVED`, `ACE_MON/AXDOMAIN`,
+    `ACE_MON/CACHE_LINE_BURST`, `ACE_MON/CACHE_LINE_SIZE`,
+    `ACE_MON/CACHE_LINE_ADDR`, `ACE_MON/ACE_LITE_TRANS`, `ACE_MON/AWUNIQUE`,
+    `ACE_MON/WRITE_EVICT_UNSUPPORTED`, `ACE_MON/CRRESP_DVM_DATA`,
+    `ACE_MON/CRRESP_PASS_DIRTY` and `ACE_MON/CD_BEATS`. The UVM_INFO line
+    `ACE_MON/SNOOP` of a monitored snoop stays.
+  - A VALID of a snoop channel that falls before its READY was
+    `ACE_MON/AC_STABILITY`, `ACE_MON/CR_STABILITY` or `ACE_MON/CD_STABILITY`
+    and is `ACE_MON/AC_VALID_DEASSERTED`, `ACE_MON/CR_VALID_DEASSERTED` or
+    `ACE_MON/CD_VALID_DEASSERTED`. The `_STABILITY` IDs stay for a payload
+    signal that changes.
+  - A completed transaction with no RACK or WACK at the end of the test was
+    `ACE_MON/RACK` or `ACE_MON/WACK` and is `ACE_MON/RACK_MISSING` or
+    `ACE_MON/WACK_MISSING`. `ACE_MON/RACK` and `ACE_MON/WACK` stay for an
+    acknowledge that no transaction waits for.
+  - The `AXI_MON/...` and `TR_CHK/...` IDs of the `ovip_axi` checks that an
+    ACE agent runs changed too. See the `ovip_axi` changelog.
+
 ## [0.2.0] -- 2026-11-12
 
 ### Changed

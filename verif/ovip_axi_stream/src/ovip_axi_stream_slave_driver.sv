@@ -139,7 +139,7 @@ function void ovip_axi_stream_slave_driver::put_tready_pattern(int unsigned cycl
 	ovip_axi_stream_ready_pattern_t pat;
 	if(!cfg.tready_en)
 	begin
-		`uvm_warning({MESSAGE_TAG, "AXIS_DRV/TREADY_PATTERN"}, "put_tready_pattern has no effect: with tready_en=0 the receiver does not drive TREADY.")
+		`uvm_warning({MESSAGE_TAG, "AXIS_DRV/TREADY_PATTERN_UNUSED"}, "put_tready_pattern has no effect: with tready_en=0 the receiver does not drive TREADY.")
 		return;
 	end
 	pat.cycles = cycles;

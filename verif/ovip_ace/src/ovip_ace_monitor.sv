@@ -117,9 +117,9 @@ endtask : rst_monitor
 function void ovip_ace_monitor::report_phase(uvm_phase phase);
 	super.report_phase(phase);
 	if(owed_rack != 0)
-		`uvm_error({MESSAGE_TAG, "ACE_MON/RACK"}, $sformatf("%0d completed read transaction(s) got no RACK before the test ended (D3.3)", owed_rack))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/RACK_MISSING"}, $sformatf("%0d completed read transaction(s) got no RACK before the test ended (D3.3)", owed_rack))
 	if(owed_wack != 0)
-		`uvm_error({MESSAGE_TAG, "ACE_MON/WACK"}, $sformatf("%0d completed write transaction(s) got no WACK before the test ended (D3.5)", owed_wack))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/WACK_MISSING"}, $sformatf("%0d completed write transaction(s) got no WACK before the test ended (D3.5)", owed_wack))
 endfunction : report_phase
 
 
@@ -327,7 +327,7 @@ task ovip_ace_monitor::ac_channel_signal_stability_check();
 			if(!vif.monitor_cb.aresetn) break;
 			if(!vif.monitor_cb.acvalid)
 			begin
-				`uvm_error({MESSAGE_TAG, "ACE_MON/AC_STABILITY"}, "ACVALID de-asserted before ACREADY (D3.6.2)")
+				`uvm_error({MESSAGE_TAG, "ACE_MON/AC_VALID_DEASSERTED"}, "ACVALID de-asserted before ACREADY (D3.6.2)")
 				break;
 			end
 			if((vif.monitor_cb.acaddr & ACADDR_MASK) !== s_addr || vif.monitor_cb.acsnoop !== s_snoop || vif.monitor_cb.acprot !== s_prot)
@@ -353,7 +353,7 @@ task ovip_ace_monitor::cr_channel_signal_stability_check();
 			if(!vif.monitor_cb.aresetn) break;
 			if(!vif.monitor_cb.crvalid)
 			begin
-				`uvm_error({MESSAGE_TAG, "ACE_MON/CR_STABILITY"}, "CRVALID de-asserted before CRREADY")
+				`uvm_error({MESSAGE_TAG, "ACE_MON/CR_VALID_DEASSERTED"}, "CRVALID de-asserted before CRREADY")
 				break;
 			end
 			if(vif.monitor_cb.crresp !== s_resp)
@@ -382,7 +382,7 @@ task ovip_ace_monitor::cd_channel_signal_stability_check();
 			if(!vif.monitor_cb.aresetn) break;
 			if(!vif.monitor_cb.cdvalid)
 			begin
-				`uvm_error({MESSAGE_TAG, "ACE_MON/CD_STABILITY"}, "CDVALID de-asserted before CDREADY")
+				`uvm_error({MESSAGE_TAG, "ACE_MON/CD_VALID_DEASSERTED"}, "CDVALID de-asserted before CDREADY")
 				break;
 			end
 			if((vif.monitor_cb.cddata & CDDATA_MASK) !== s_data || vif.monitor_cb.cdlast !== s_last)
@@ -431,12 +431,11 @@ endfunction : is_cache_line_transaction
 
 function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 	ovip_ace_arsnoop_t s;
-	string tag = {MESSAGE_TAG, "ACE_MON/RD"};
 
 	// Legal ARSNOOP encoding (Table D3-7). $cast fails on a reserved value.
 	if(!$cast(s, tr.snoop))
 	begin
-		`uvm_error(tag, $sformatf("Reserved ARSNOOP encoding 0b%4b (Table D3-7)", tr.snoop))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/ARSNOOP_RESERVED"}, $sformatf("Reserved ARSNOOP encoding 0b%4b (Table D3-7)", tr.snoop))
 		tr.monitor_error = 1;
 		return;
 	end
@@ -445,7 +444,7 @@ function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 	if(is_coherent_cacheable_read(tr.snoop) &&
 	   !(tr.domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE}))
 	begin
-		`uvm_error(tag, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (D3.1.1)", tr.transaction_name(), tr.domain.name()))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/AXDOMAIN"}, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (D3.1.1)", tr.transaction_name(), tr.domain.name()))
 		tr.monitor_error = 1;
 	end
 
@@ -458,17 +457,17 @@ function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 		int total_bytes = (tr.len + 1) * (1 << tr.size);
 		if(tr.burst == OVIP_AXI_BURST_FIXED)
 		begin
-			`uvm_error(tag, $sformatf("%s must use an INCR or WRAP burst, got FIXED (Table D3-10)", tr.transaction_name()))
+			`uvm_error({MESSAGE_TAG, "ACE_MON/CACHE_LINE_BURST"}, $sformatf("%s must use an INCR or WRAP burst, got FIXED (Table D3-10)", tr.transaction_name()))
 			tr.monitor_error = 1;
 		end
 		if(total_bytes != ace_cfg.cache_line_size)
 		begin
-			`uvm_error(tag, $sformatf("%s must transfer exactly one cache line (%0dB), got %0dB (D3.1.6)", tr.transaction_name(), ace_cfg.cache_line_size, total_bytes))
+			`uvm_error({MESSAGE_TAG, "ACE_MON/CACHE_LINE_SIZE"}, $sformatf("%s must transfer exactly one cache line (%0dB), got %0dB (D3.1.6)", tr.transaction_name(), ace_cfg.cache_line_size, total_bytes))
 			tr.monitor_error = 1;
 		end
 		if(tr.burst == OVIP_AXI_BURST_INCR && tr.addr % ace_cfg.cache_line_size != 0)
 		begin
-			`uvm_error(tag, $sformatf("%s INCR start address 0x%0h must be aligned to the cache line size (%0dB) (Table D3-10)", tr.transaction_name(), tr.addr, ace_cfg.cache_line_size))
+			`uvm_error({MESSAGE_TAG, "ACE_MON/CACHE_LINE_ADDR"}, $sformatf("%s INCR start address 0x%0h must be aligned to the cache line size (%0dB) (Table D3-10)", tr.transaction_name(), tr.addr, ace_cfg.cache_line_size))
 			tr.monitor_error = 1;
 		end
 	end
@@ -477,7 +476,7 @@ function void ovip_ace_monitor::check_ace_read_address(ovip_ace_trans tr);
 	// (Table D11-1). ReadOnce/ReadNoSnoop and cache maintenance remain legal.
 	if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE_LITE && is_coherent_cacheable_read(tr.snoop))
 	begin
-		`uvm_error(tag, $sformatf("ACE-Lite master must not issue %s (Table D11-1)", tr.transaction_name()))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/ACE_LITE_TRANS"}, $sformatf("ACE-Lite master must not issue %s (Table D11-1)", tr.transaction_name()))
 		tr.monitor_error = 1;
 	end
 endfunction : check_ace_read_address
@@ -485,12 +484,11 @@ endfunction : check_ace_read_address
 
 function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 	ovip_ace_awsnoop_t s;
-	string tag = {MESSAGE_TAG, "ACE_MON/WR"};
 
 	// Legal AWSNOOP encoding (Table D3-8). $cast fails on a reserved value.
 	if(!$cast(s, tr.snoop[2:0]))
 	begin
-		`uvm_error(tag, $sformatf("Reserved AWSNOOP encoding 0b%3b (Table D3-8)", tr.snoop[2:0]))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/AWSNOOP_RESERVED"}, $sformatf("Reserved AWSNOOP encoding 0b%3b (Table D3-8)", tr.snoop[2:0]))
 		tr.monitor_error = 1;
 		return;
 	end
@@ -503,7 +501,7 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 		OVIP_ACE_AWSNOOP_EVICT:
 			if(!(tr.domain inside {OVIP_ACE_DOMAIN_INNER_SHAREABLE, OVIP_ACE_DOMAIN_OUTER_SHAREABLE}))
 			begin
-				`uvm_error(tag, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (Table D3-8)", tr.transaction_name(), tr.domain.name()))
+				`uvm_error({MESSAGE_TAG, "ACE_MON/AXDOMAIN"}, $sformatf("%s must use Inner/Outer Shareable AxDOMAIN, got %s (Table D3-8)", tr.transaction_name(), tr.domain.name()))
 				tr.monitor_error = 1;
 			end
 		OVIP_ACE_AWSNOOP_WRITE_CLEAN,
@@ -511,7 +509,7 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 		OVIP_ACE_AWSNOOP_WRITE_EVICT:
 			if(tr.domain == OVIP_ACE_DOMAIN_SYSTEM)
 			begin
-				`uvm_error(tag, $sformatf("%s must not use the System AxDOMAIN (Table D3-8)", tr.transaction_name()))
+				`uvm_error({MESSAGE_TAG, "ACE_MON/AXDOMAIN"}, $sformatf("%s must not use the System AxDOMAIN (Table D3-8)", tr.transaction_name()))
 				tr.monitor_error = 1;
 			end
 		default: ;
@@ -521,19 +519,19 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 	// deassert it, and every other write may do either.
 	if(s == OVIP_ACE_AWSNOOP_WRITE_EVICT && !tr.awunique)
 	begin
-		`uvm_error(tag, "WriteEvict must assert AWUNIQUE (Table D3-9)")
+		`uvm_error({MESSAGE_TAG, "ACE_MON/AWUNIQUE"}, "WriteEvict must assert AWUNIQUE (Table D3-9)")
 		tr.monitor_error = 1;
 	end
 	if(s == OVIP_ACE_AWSNOOP_WRITE_CLEAN && tr.awunique)
 	begin
-		`uvm_error(tag, "WriteClean must deassert AWUNIQUE (Table D3-9)")
+		`uvm_error({MESSAGE_TAG, "ACE_MON/AWUNIQUE"}, "WriteClean must deassert AWUNIQUE (Table D3-9)")
 		tr.monitor_error = 1;
 	end
 
 	// WriteEvict requires the master to advertise support for it (D2.1.2).
 	if(tr.snoop[2:0] == OVIP_ACE_AWSNOOP_WRITE_EVICT && !ace_cfg.supports_write_evict)
 	begin
-		`uvm_error(tag, "WriteEvict issued but cfg.supports_write_evict is 0 (D2.1.2)")
+		`uvm_error({MESSAGE_TAG, "ACE_MON/WRITE_EVICT_UNSUPPORTED"}, "WriteEvict issued but cfg.supports_write_evict is 0 (D2.1.2)")
 		tr.monitor_error = 1;
 	end
 
@@ -542,7 +540,7 @@ function void ovip_ace_monitor::check_ace_write_address(ovip_ace_trans tr);
 	if(ace_cfg.profile == OVIP_ACE_PROFILE_ACE_LITE &&
 	   !(tr.snoop[2:0] inside {OVIP_ACE_AWSNOOP_WRITE_NO_SNOOP_OR_WRITE_UNIQUE, OVIP_ACE_AWSNOOP_WRITE_LINE_UNIQUE}))
 	begin
-		`uvm_error(tag, $sformatf("ACE-Lite master must not issue %s (Table D11-2)", tr.transaction_name()))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/ACE_LITE_TRANS"}, $sformatf("ACE-Lite master must not issue %s (Table D11-2)", tr.transaction_name()))
 		tr.monitor_error = 1;
 	end
 endfunction : check_ace_write_address
@@ -550,13 +548,12 @@ endfunction : check_ace_write_address
 
 function void ovip_ace_monitor::check_snoop(ovip_ace_trans tr);
 	ovip_ace_acsnoop_t s;
-	string tag = {MESSAGE_TAG, "ACE_MON/SNOOP"};
 	bit is_dvm;
 
 	// Legal ACSNOOP encoding -- a strict subset of ARSNOOP (Table D3-19).
 	if(!$cast(s, tr.acsnoop_code))
 	begin
-		`uvm_error(tag, $sformatf("Reserved ACSNOOP encoding 0b%4b (Table D3-19)", tr.acsnoop_code))
+		`uvm_error({MESSAGE_TAG, "ACE_MON/ACSNOOP_RESERVED"}, $sformatf("Reserved ACSNOOP encoding 0b%4b (Table D3-19)", tr.acsnoop_code))
 		tr.monitor_error = 1;
 		return;
 	end
@@ -566,14 +563,14 @@ function void ovip_ace_monitor::check_snoop(ovip_ace_trans tr);
 	// A DVM snoop never transfers snoop data (D13.2.5).
 	if(is_dvm && tr.snoop_resp.data_transfer)
 	begin
-		`uvm_error(tag, "CRRESP.DataTransfer set on a DVM snoop; DVM must not transfer data (D13.2.5)")
+		`uvm_error({MESSAGE_TAG, "ACE_MON/CRRESP_DVM_DATA"}, "CRRESP.DataTransfer set on a DVM snoop; DVM must not transfer data (D13.2.5)")
 		tr.monitor_error = 1;
 	end
 
 	// PassDirty is only meaningful when data is transferred (Table D3-22).
 	if(tr.snoop_resp.pass_dirty && !tr.snoop_resp.data_transfer)
 	begin
-		`uvm_error(tag, "CRRESP.PassDirty set without CRRESP.DataTransfer (Table D3-22)")
+		`uvm_error({MESSAGE_TAG, "ACE_MON/CRRESP_PASS_DIRTY"}, "CRRESP.PassDirty set without CRRESP.DataTransfer (Table D3-22)")
 		tr.monitor_error = 1;
 	end
 
@@ -584,7 +581,7 @@ function void ovip_ace_monitor::check_snoop(ovip_ace_trans tr);
 		int expected_beats = (bytes_per_beat > 0) ?
 			(ace_cfg.cache_line_size + bytes_per_beat - 1) / bytes_per_beat : 0;
 		if(tr.snoop_data_beats.size() != expected_beats)
-			`uvm_error(tag, $sformatf("Snoop data transferred %0d CD beats; expected %0d (cache_line_size %0dB / cddata_width %0db)",
+			`uvm_error({MESSAGE_TAG, "ACE_MON/CD_BEATS"}, $sformatf("Snoop data transferred %0d CD beats; expected %0d (cache_line_size %0dB / cddata_width %0db)",
 				tr.snoop_data_beats.size(), expected_beats, ace_cfg.cache_line_size, ace_cfg.cddata_width))
 	end
 endfunction : check_snoop

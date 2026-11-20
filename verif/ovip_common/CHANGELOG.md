@@ -8,6 +8,14 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `ovip_check_reports` in `ovip_global_pkg`: the settings of how one agent
+  reports its checks, by message ID. `set_severity()` and `set_action()`
+  fill it, and `apply()` sets the UVM report overrides on a component and on
+  every component under it. Every OVIP agent config has one, behind
+  `cfg.set_check_severity()` and `cfg.set_check_action()`.
+
 ## [0.5.1] -- 2026-11-12
 
 ### Fixed

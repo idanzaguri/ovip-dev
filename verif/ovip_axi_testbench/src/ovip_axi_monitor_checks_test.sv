@@ -268,7 +268,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 	task scen_message_tags();
 		// AWID changes under a stalled AWVALID, then AWVALID falls with no handshake
 		expect_error("AXI_MON/STABILITY_CHECK\\] Signal AWID was changed before being sampled");
-		expect_error("AXI_MON/STABILITY_CHECK\\] AWVALID was de-asserted before the transfer was sampled");
+		expect_error("AXI_MON/VALID_DEASSERTED\\] AWVALID was de-asserted before the transfer was sampled");
 		set_aw(1, 'h100);
 		master_vif.master_cb.awvalid <= 1;
 		cyc();
@@ -378,15 +378,15 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 	// starts before its address: there the first error comes at the AW.
 	task scen_beat_count();
 		// the address first
-		expect_error("AXI_MON/WR\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
-		expect_error("AXI_MON/WR\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
+		expect_error("AXI_MON/XLAST_MISSING\\] Write: Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/XLAST_POSITION\\] Write: xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
 		aw(1, 'h100, 1);
 		w(1, 'h1, 'hFF, 0);
 		w(1, 'h2, 'hFF, 0);
 		w(1, 'h3, 'hFF, 1);
 		b(1);
-		expect_error("AXI_MON/RD\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
-		expect_error("AXI_MON/RD\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
+		expect_error("AXI_MON/XLAST_MISSING\\] Read: Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/XLAST_POSITION\\] Read: xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
 		ar(2, 'h100, 1);
 		r(2, 'h1, 0);
 		r(2, 'h2, 0);
@@ -394,8 +394,8 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		scenario_end("beat count, the address first");
 
 		// data before address: two beats, the AW with an AWLEN of 1, a third beat with WLAST
-		expect_error("AXI_MON/WR\\] Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
-		expect_error("AXI_MON/WR\\] xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
+		expect_error("AXI_MON/XLAST_MISSING\\] Write: Missing xLAST: The expected xLAST assertion on transfer #2 \\(as per AxLEN=1\\) was not observed");
+		expect_error("AXI_MON/XLAST_POSITION\\] Write: xLAST was asserted on transfer #3, but the address phase AxLEN indicates it should be on transfer #2");
 		w(1, 'h1, 'hFF, 0);
 		w(1, 'h2, 'hFF, 0);
 		aw(1, 'h100, 1);
@@ -481,7 +481,7 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 	task scen_reset_exit();
 		// the AW handshake on the first edge after the reset
 		reset();
-		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal AWVALID is high on the first rising clock edge after reset");
+		expect_error("AXI_MON/VALID_AT_RESET_EXIT\\] Signal AWVALID is high on the first rising clock edge after reset");
 		aw(1, 'h100);
 		w(1, 'h1, 'hFF, 1);
 		b(1);
@@ -490,8 +490,8 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 		// ARVALID and WVALID high on the first edge after the reset, with
 		// their READY one cycle later
 		reset();
-		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal ARVALID is high on the first rising clock edge after reset");
-		expect_error("AXI_MON/BAD_VALIDATOR\\] Signal WVALID is high on the first rising clock edge after reset");
+		expect_error("AXI_MON/VALID_AT_RESET_EXIT\\] Signal ARVALID is high on the first rising clock edge after reset");
+		expect_error("AXI_MON/VALID_AT_RESET_EXIT\\] Signal WVALID is high on the first rising clock edge after reset");
 		set_ar(2, 'h100);
 		master_vif.master_cb.arvalid <= 1;
 		set_w(1, 'h1, 'hFF, 1);
@@ -526,12 +526,12 @@ class ovip_axi_monitor_checks_test extends ovip_axi_monitor_checks_base_test;
 	// AXI4: an AxCACHE value that Table A4-5 of the spec does not list is
 	// reserved. A write and a read with such a value, then with a legal one.
 	task scen_axcache();
-		expect_error("AXI_MON/WR\\] AWCACHE=0b0100 is a reserved value on AXI4");
+		expect_error("AXI_MON/AXCACHE_RESERVED\\] AWCACHE=0b0100 is a reserved value on AXI4");
 		master_vif.master_cb.awcache <= 4'b0100;
 		aw(1, 'h100);
 		w(1, 'h1, 'hFF, 1);
 		b(1);
-		expect_error("AXI_MON/RD\\] ARCACHE=0b1001 is a reserved value on AXI4");
+		expect_error("AXI_MON/AXCACHE_RESERVED\\] ARCACHE=0b1001 is a reserved value on AXI4");
 		master_vif.master_cb.arcache <= 4'b1001;
 		ar(2, 'h100);
 		r(2, 'h1, 1);

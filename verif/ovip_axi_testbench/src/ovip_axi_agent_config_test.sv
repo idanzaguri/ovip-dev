@@ -151,6 +151,8 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		src.default_wready_pattern             = '{cycles:'{6}, loop:1};
 		src.default_rready_pattern             = '{cycles:'{7, 8}, loop:0};
 		src.default_bready_pattern             = '{cycles:'{9, 10, 11, 12}, loop:1};
+		src.set_check_severity("AXI_MON/AXCACHE_RESERVED", UVM_INFO);
+		src.set_check_action("AXI_MON/BOUNDARY_4K", UVM_NO_ACTION);
 		if(!$cast(dst, src.clone()))
 			`uvm_fatal("CFG_TEST", "clone() of an ovip_axi_agent_config is not an ovip_axi_agent_config")
 		expect_ok(dst.is_active == src.is_active, "clone() lost is_active");
@@ -208,6 +210,7 @@ class ovip_axi_agent_config_test extends ovip_axi_base_test;
 		expect_ok(dst.default_wready_pattern.cycles == src.default_wready_pattern.cycles && dst.default_wready_pattern.loop == src.default_wready_pattern.loop, "clone() lost default_wready_pattern");
 		expect_ok(dst.default_rready_pattern.cycles == src.default_rready_pattern.cycles && dst.default_rready_pattern.loop == src.default_rready_pattern.loop, "clone() lost default_rready_pattern");
 		expect_ok(dst.default_bready_pattern.cycles == src.default_bready_pattern.cycles && dst.default_bready_pattern.loop == src.default_bready_pattern.loop, "clone() lost default_bready_pattern");
+		expect_ok(dst.check_reports != src.check_reports && dst.check_reports.severities == src.check_reports.severities && dst.check_reports.actions == src.check_reports.actions, "clone() lost check_reports");
 	endfunction : copy_all
 
 	// An unset bus_width or addr_width, and every depth at 0, each give

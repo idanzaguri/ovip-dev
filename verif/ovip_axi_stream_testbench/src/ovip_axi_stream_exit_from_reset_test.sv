@@ -11,7 +11,7 @@
 //      where ARESETn is first sampled HIGH. Z is not "TVALID asserted": no
 //      error. (On Verilator, which has no Z, the wire reads 0 there.)
 //   3. A reset with TVALID HIGH on the edge where ARESETn is first sampled
-//      HIGH: AXIS_MON/RESET from both monitors.
+//      HIGH: AXIS_MON/VALID_AT_RESET_EXIT from both monitors.
 //   4. A reset with TVALID undriven (Z) on the edge where ARESETn is first
 //      sampled LOW. The reset ends the X/Z check on that edge: no
 //      AXIS_MON/XZ_CHECK, whatever the order of the monitor's threads.
@@ -57,7 +57,7 @@ class ovip_axi_stream_exit_from_reset_test extends ovip_axi_stream_base_test;
 		repeat(4) @(tx_vif.master_cb);
 
 		// 3. TVALID is HIGH on the exit edge
-		repeat(2) custom_report_server.expected_errors.push_back("AXIS_MON/RESET.*ARESETn was first sampled HIGH");
+		repeat(2) custom_report_server.expected_errors.push_back("AXIS_MON/VALID_AT_RESET_EXIT.*ARESETn was first sampled HIGH");
 		set_aresetn(0);
 		repeat(4) @(tx_vif.master_cb);
 		set_aresetn(1);

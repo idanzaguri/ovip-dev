@@ -206,8 +206,8 @@ class ovip_axi_data_before_address_test extends ovip_axi_base_test;
 	
 		// bad last
 		begin
-			custom_report_server.expected_errors.push_back("AXI_MON.WR.*xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #24");
-			custom_report_server.expected_errors.push_back("AXI_MON.WR.*xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #24");
+			custom_report_server.expected_errors.push_back("AXI_MON.XLAST_POSITION.*Write: xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #24");
+			custom_report_server.expected_errors.push_back("AXI_MON.XLAST_POSITION.*Write: xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #24");
 			custom_report_server.expected_errors.push_back("AXI_MASTER_DRV.BRESP.*Got write response with unknown ID.0x.");
 
 			@(master_vif.master_cb);

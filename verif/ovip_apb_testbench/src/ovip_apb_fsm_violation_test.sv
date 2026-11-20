@@ -88,7 +88,7 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		begin
 			what = $sformatf("a two-cycle SETUP, %0d wait state(s)", ws);
 			slave_seq.set_wait_states(ws, ws);
-			repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PENABLE not asserted on the cycle after SETUP");
+			repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM_SETUP_LENGTH\\] PENABLE not asserted on the cycle after SETUP");
 			@(vif.master_cb);
 			drive_cycle(1, 0, 'h40);
 			drive_cycle(1, 0, 'h40);
@@ -100,7 +100,7 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		// SETUP cycle of a read of 0x48
 		what = "an ACCESS cut short by a new SETUP";
 		slave_seq.set_wait_states(3, 3);
-		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PSEL/PENABLE deasserted while PREADY was LOW");
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM_ACCESS_ABORTED\\] PSEL/PENABLE deasserted while PREADY was LOW");
 		@(vif.master_cb);
 		drive_cycle(1, 0, 'h44);
 		drive_cycle(1, 1, 'h44);
@@ -112,7 +112,7 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		// IDLE cycle, then a read of 0x50
 		what = "an ACCESS cut short by IDLE";
 		slave_seq.set_wait_states(3, 3);
-		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PSEL/PENABLE deasserted while PREADY was LOW");
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM_ACCESS_ABORTED\\] PSEL/PENABLE deasserted while PREADY was LOW");
 		@(vif.master_cb);
 		drive_cycle(1, 0, 'h4C);
 		drive_cycle(1, 1, 'h4C);
@@ -124,7 +124,7 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		// 4. PSEL and PENABLE HIGH for three cycles from IDLE, then one IDLE
 		// cycle and a read of 0x58
 		what = "an ACCESS with no SETUP";
-		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PSEL and PENABLE HIGH with no transfer in progress");
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM_ACCESS_NO_SETUP\\] PSEL and PENABLE HIGH with no transfer in progress");
 		@(vif.master_cb);
 		repeat(3)
 		begin
@@ -140,7 +140,7 @@ class ovip_apb_fsm_violation_test extends ovip_apb_base_test;
 		// 5. a read of 0x5C, then PSEL and PENABLE left HIGH for three cycles
 		// after its completion
 		what = "PSEL and PENABLE HIGH after a completion";
-		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM.*PENABLE still asserted on the cycle after the transfer completed");
+		repeat(2) custom_report_server.expected_errors.push_back("APB_MON/FSM_PENABLE_HELD\\] PENABLE still asserted on the cycle after the transfer completed");
 		@(vif.master_cb);
 		drive_cycle(1, 0, 'h5C);
 		access_until_pready(what, 'h5C, rdata);

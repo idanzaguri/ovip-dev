@@ -1,7 +1,7 @@
 `ifndef OVIP_APB_NARROW_BUS_TEST__SV
 `define OVIP_APB_NARROW_BUS_TEST__SV
 
-// Counts and absorbs the master driver's APB_DRV/TR_CHK warnings.
+// Counts and absorbs the master driver's APB_DRV/TR_CHK/WIDTH warnings.
 class ovip_apb_tr_chk_catcher extends uvm_report_catcher;
 	int caught;
 
@@ -10,7 +10,7 @@ class ovip_apb_tr_chk_catcher extends uvm_report_catcher;
 	endfunction
 
 	function action_e catch();
-		if(get_severity() == UVM_WARNING && get_id() == "REQ/APB_DRV/TR_CHK")
+		if(get_severity() == UVM_WARNING && get_id() == "REQ/APB_DRV/TR_CHK/WIDTH")
 		begin
 			caught++;
 			return CAUGHT;
@@ -102,7 +102,7 @@ endclass : ovip_apb_one_item_seq
 
 // A 16-bit data bus (cfg.data_width = 2), APB4 with PSTRB.
 //   - apb_write with its default strb argument, all ones, is a write of
-//     every lane of the bus: no APB_DRV/TR_CHK warning, and the data reads
+//     every lane of the bus: no APB_DRV/TR_CHK/WIDTH warning, and the data reads
 //     back.
 //   - A strobe with a bit above the bus width that is not that default
 //     still gets the warning.
@@ -138,7 +138,7 @@ class ovip_apb_narrow_bus_test extends ovip_apb_base_test;
 		seq.data_width = req_cfg.data_width;
 		seq.start(req_agent.master_sqr);
 		if(catcher.caught != 0)
-			`uvm_error("NARROW_TEST", $sformatf("%0d APB_DRV/TR_CHK warning(s) for writes with apb_write's default strb on a %0d-byte bus", catcher.caught, req_cfg.data_width))
+			`uvm_error("NARROW_TEST", $sformatf("%0d APB_DRV/TR_CHK/WIDTH warning(s) for writes with apb_write's default strb on a %0d-byte bus", catcher.caught, req_cfg.data_width))
 
 		// one write whose strobe has the first bit above the bus width set
 		catcher.caught = 0;
@@ -149,7 +149,7 @@ class ovip_apb_narrow_bus_test extends ovip_apb_base_test;
 		one.tr.strb  = (ovip_apb_strb_t'(1) << req_cfg.data_width) | 1;
 		one.start(req_agent.master_sqr);
 		if(catcher.caught != (req_cfg.pstrb_en ? 1 : 0))
-			`uvm_error("NARROW_TEST", $sformatf("%0d APB_DRV/TR_CHK warning(s) for strb=0x%0h on a %0d-byte bus with pstrb_en=%0b", catcher.caught, one.tr.strb, req_cfg.data_width, req_cfg.pstrb_en))
+			`uvm_error("NARROW_TEST", $sformatf("%0d APB_DRV/TR_CHK/WIDTH warning(s) for strb=0x%0h on a %0d-byte bus with pstrb_en=%0b", catcher.caught, one.tr.strb, req_cfg.data_width, req_cfg.pstrb_en))
 
 		uvm_report_cb::delete(null, catcher);
 
