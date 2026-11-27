@@ -232,17 +232,16 @@ class Package:
     """A parsed `package foo; ... endpackage` source file.
 
     pre/post are the top-level lines around the package (include guard,
-    `include of defines/macros/interfaces). head/tail are the non-`include
-    lines inside the package (imports). body_files are the `include'd class
-    files, which are what gets chunked."""
+    `include of defines/macros/interfaces). items preserves the exact order of
+    non-`include lines and `include groups inside the package; body_files is the
+    flat list of resolved `include'd class files."""
 
-    def __init__(self, path, pkg_name, pre, head, body_files, tail, post):
+    def __init__(self, path, pkg_name, pre, items, body_files, post):
         self.path       = path
         self.name       = pkg_name
         self.pre        = pre
-        self.head       = head
+        self.items      = items
         self.body_files = body_files
-        self.tail       = tail
         self.post       = post
 
 
@@ -258,7 +257,7 @@ def parse_package(path, search_dirs):
         raise SystemExit(f"error: no 'endpackage' found in {path}")
 
     inner = lines[ipkg + 1:iend]
-    body_files, head, tail = [], [], []
+    body_files, items, pending_ws = [], [], []
     for line in inner:
         m = INCLUDE_RE.match(line)
         if m and not is_passthru(m.group(1)):
@@ -267,21 +266,34 @@ def parse_package(path, search_dirs):
                 print(f"warning: cannot resolve `include {m.group(1)!r} from {path}", file=sys.stderr)
                 continue
             body_files.append(p)
-        elif body_files:
-            tail.append(line)
+            pending_ws = []   # blank lines / comments between includes need not split chunks
+            if items and items[-1][0] == "includes":
+                items[-1][1].append(p)
+            else:
+                items.append(("includes", [p]))
+        elif items and items[-1][0] == "includes" and (not line.strip() or line.lstrip().startswith("//")):
+            pending_ws.append(line)
         else:
-            head.append(line)
+            if pending_ws:
+                items.append(("lines", pending_ws))
+                pending_ws = []
+            if items and items[-1][0] == "lines":
+                items[-1][1].append(line)
+            else:
+                items.append(("lines", [line]))
+    if pending_ws:
+        items.append(("lines", pending_ws))
 
-    return Package(path, pkg_name, lines[:ipkg], head, body_files, tail, lines[iend:])
+    return Package(path, pkg_name, lines[:ipkg], items, body_files, lines[iend:])
 
 
-def make_chunks(files, guard_macro, chunk_prefix, search_dirs, visited):
+def make_chunks(files, guard_macro, chunk_prefix, search_dirs, visited, start_idx=1):
     """Concatenate `files` into chunks of <= MAX_CHUNK bytes. Each file's
     content is RECURSIVELY flattened (its own `include directives inlined) so
     nothing within a chunk references files outside the bundle. Each chunk is
     wrapped in `ifdef <guard_macro> ... `endif so it is a no-op when compiled
-    standalone. Returns (list of (chunk_basename, text), total_body_bytes)."""
-    chunks, current, current_size, idx = [], [], 0, 1
+    standalone. Returns ([(chunk_basename, wrapped_text, raw_body)], total_body_bytes, next_idx)."""
+    chunks, current, current_size, idx = [], [], 0, start_idx
     for f in files:
         body = flatten_file(f, search_dirs, visited)
         if current and current_size + len(body) > MAX_CHUNK:
@@ -292,6 +304,7 @@ def make_chunks(files, guard_macro, chunk_prefix, search_dirs, visited):
         current_size += len(body)
     if current:
         chunks.append((f"{chunk_prefix}_{idx:02d}.sv", current))
+        idx += 1
 
     result, total = [], 0
     for name, parts in chunks:
@@ -302,16 +315,25 @@ def make_chunks(files, guard_macro, chunk_prefix, search_dirs, visited):
                   f"`ifdef {guard_macro}\n")
         footer = f"`endif // {guard_macro}\n"
         body_concat = "".join(f"\n// ----- {fn} -----\n{txt}" for fn, txt in parts)
-        result.append((name, header + body_concat + "\n" + footer))
+        result.append((name, header + body_concat + "\n" + footer, body_concat + "\n"))
         total += len(body_concat)
-    return result, total
+    return result, total, idx
 
 
 def emit_package(pkg, chunk_prefix, search_dirs, visited, outer):
     """Append `pkg` to the outer-wrapper part list. Small bodies are inlined
     into the wrapper; big ones go to chunk files. Returns the chunk list."""
     guard = f"{pkg.name.upper()}_BODY"
-    chunks, total = make_chunks(pkg.body_files, guard, chunk_prefix, search_dirs, visited)
+    built_items, total, next_idx = [], 0, 1
+    for kind, payload in pkg.items:
+        if kind == "includes":
+            group_chunks, group_total, next_idx = make_chunks(
+                payload, guard, chunk_prefix, search_dirs, visited, start_idx=next_idx
+            )
+            built_items.append(("includes", group_chunks))
+            total += group_total
+        else:
+            built_items.append(("lines", payload))
 
     outer.append(f"\n// ================= {pkg.path.name} =================\n")
     for line in pkg.pre:
@@ -329,20 +351,21 @@ def emit_package(pkg, chunk_prefix, search_dirs, visited, outer):
         outer.append(f"// ----- end {m.group(1)} -----\n")
 
     outer.append(f"package {pkg.name};\n")
-    outer.extend(pkg.head)
-    if total <= INLINE_LIMIT:
-        # Small package -- no point spending a chunk file on it.
-        for _, text in chunks:
-            # strip the `ifdef guard: the content lands inside the package already
-            body = text.split("\n", 5)[-1].rsplit("`endif", 1)[0]
-            outer.append(body)
-        chunks = []
-    else:
-        outer.append(f"\t`define {guard}\n")
-        for name, _ in chunks:
-            outer.append(f'\t`include "{name}"\n')
-        outer.append(f"\t`undef {guard}\n")
-    outer.extend(pkg.tail)
+    chunks = []
+    inline = total <= INLINE_LIMIT
+    for kind, payload in built_items:
+        if kind == "lines":
+            outer.extend(payload)
+        elif inline:
+            # Small package -- inline the raw flattened bodies directly.
+            for _, _, raw_body in payload:
+                outer.append(raw_body)
+        else:
+            outer.append(f"\t`define {guard}\n")
+            for name, wrapped_text, _ in payload:
+                outer.append(f'\t`include "{name}"\n')
+                chunks.append((name, wrapped_text))
+            outer.append(f"\t`undef {guard}\n")
     outer.extend(pkg.post)
     return chunks
 

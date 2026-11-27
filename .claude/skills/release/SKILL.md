@@ -64,14 +64,14 @@ trailers.
 ## Stage 1: local regressions, Questa and Verilator
 
 ```sh
-for tb in ovip_apb_testbench ovip_axi_stream_testbench ovip_axi_testbench; do
+for tb in ovip_apb_testbench ovip_axi_stream_testbench ovip_ace_testbench ovip_axi_testbench; do
   python3 bin/runners/regr_runner.py --tests verif/$tb/lib/regr.yaml --name rel_questa_$tb
   python3 bin/runners/regr_runner.py --tests verif/$tb/lib/regr.yaml --simulator verilator --name rel_vlt_$tb
 done
 ```
 
 Run them in the background and read `sim/regression/<name>/summary.txt`; pass
-is `Failed: 0`. Expected: Questa 20/20, 19/19, 63/63; Verilator 20/20, 19/19, 62/63.
+is `Failed: 0`. Expected: Questa 21/21, 20/20, 12/12, 64/64; Verilator 21/21, 20/20, 12/12, 63/64.
 The one Verilator failure is `ovip_axi_xz_test`: Verilator is 2-state, and
 its X-injection signals are deliberately not in
 `verif/ovip_axi_testbench/lib/verilator.vlt`, so `uvm_hdl_force` reports
@@ -94,7 +94,7 @@ simulators. The runner posts every log to the server; finish with
 python3 .claude/skills/release/scripts/eda_summary.py --warnings
 ```
 
-Known noise is listed in the reference (VCS `TLRCE` and `LINX_KRNL`, Xcelium `PRPASZ`). A
+Known noise is listed in the reference (VCS `LINX_KRNL`, Xcelium `PRPASZ`). A
 compile error, a UVM_ERROR or UVM_FATAL, an interrupted run, or a warning not
 on that list stops the release.
 
@@ -111,10 +111,10 @@ memory need:
 | Suite | Questa | Verilator | VCS | Xcelium |
 |---|---|---|---|---|
 | all-VIP build | compile_check | - | 1/1 | 1/1 |
-| ovip_apb_testbench | 20/20 | 20/20 | 20/20 | 20/20 |
-| ovip_axi_stream_testbench | 19/19 | 19/19 | 19/19 | 19/19 |
-| ovip_axi_testbench | 63/63 | 62/63 (xz) | 64/64 | 64/64 |
-| ovip_ace example | compile_check | - | 1/1 | 1/1 |
+| ovip_apb_testbench | 21/21 | 21/21 | 21/21 | 21/21 |
+| ovip_axi_stream_testbench | 20/20 | 20/20 | 20/20 | 20/20 |
+| ovip_ace_testbench | 12/12 | 12/12 | 12/12 | 12/12 |
+| ovip_axi_testbench | 64/64 | 63/64 (xz) | 64/64 | 64/64 |
 
 Name every deviation from the expected numbers and whether it is a known one.
 

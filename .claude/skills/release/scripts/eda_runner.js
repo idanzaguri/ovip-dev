@@ -98,6 +98,11 @@
     // ("This process not found on server." and no Done line); run it again,
     // up to three attempts.
     async runOne(name, tag) {
+      const sim = tag && tag.split('_').pop();
+      if (sim && SIM[sim] && jQuery('#simulator').val() !== SIM[sim]) {
+        this.setSim(sim);
+        await sleep(1000);
+      }
       if (name) this.setTest(name);
       const LOST = /This process not found on server/;
       let txt, attempts = 0;

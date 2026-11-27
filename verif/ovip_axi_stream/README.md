@@ -17,7 +17,7 @@ UVM verification IP for the AMBA AXI-Stream protocols -- **AXI4-Stream** and **A
 | TREADY back-pressure | Per-receiver `default_tready_pattern` (cycles[$] + loop), preempt-able per-agent |
 | Continuous-packets profile | With `continuous_packets`, `check_config` rejects TSTRB and the monitor reports interleaved packets (`AXIS_MON/PKT_SCOPE`) and null bytes within a packet (`AXIS_MON/NULL_BYTE`) |
 | Check reports | Every check has a message ID of its own. `cfg.set_check_severity()` and `cfg.set_check_action()` change how one agent reports one check, see [Check Reports](#check-reports) |
-| Scoreboard | `ovip_axi_stream_scoreboard` with per-TID FIFOs, `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |
+| Scoreboard | `ovip_axi_stream_scoreboard` with per-`{TID, TDEST}` FIFOs (expected and actual may arrive in either order), `defensive_copy_expected` knob, `trans.diff()`-formatted mismatch reports |
 
 Full list of known limitations lives in [CHANGELOG.md](CHANGELOG.md); wanted-features in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -60,7 +60,7 @@ The minimal runnable example is [`examples/ovip_axi_stream/01_loopback/`](../../
 
 ## Signal model
 
-The interface (`ovip_axi_stream_agent_if`) carries the full superset of AXI4-Stream + AXI5-Stream signals at the MAX widths above. Each agent's runtime config selects which signals are *live* -- the per-signal `*_en` flags drive the monitor's checks and the transmitter's drive logic. Unused signals stay at zero on the wire and aren't checked (an unused TREADY is not driven at all, see [TREADY patterns](#tready-patterns)). Within a live signal the monitor looks at the configured width only (`tdata_width`, `tid_width`, `tdest_width`, `tuser_bits_per_byte`), so a DUT port wired to the low bits of a wire may leave the upper bits undriven. The master driver drives the configured width only as well: a field of an item that is wider than its signal is cut to that width, and the driver reports it with an `AXIS_DRV/TR_CHK` warning.
+The interface (`ovip_axi_stream_agent_if`) carries the full superset of AXI4-Stream + AXI5-Stream signals at the MAX widths above. Each agent's runtime config selects which signals are *live* -- the per-signal `*_en` flags drive the monitor's checks and the transmitter's drive logic. Unused signals stay at zero on the wire and aren't checked (an unused TREADY is not driven at all, see [TREADY patterns](#tready-patterns)). Within a live signal the monitor looks at the configured width only (`tdata_width`, `tid_width`, `tdest_width`, `tuser_bits_per_byte`), so a DUT port wired to the low bits of a wire may leave the upper bits undriven. The master driver drives the configured width only as well: a field of an item that is wider than its signal is cut to that width, and the driver reports it with an `AXIS_DRV/TR_CHK` warning. Note that `drive_reset_values_when_idle`, `num_outstanding_transactions` and `tr_timeout_us` in `ovip_axi_stream_agent_config` have no effect in this version (kept for compatibility with 0.3.0; see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 Three clocking blocks:
 
@@ -177,7 +177,8 @@ rx_cfg.set_check_action("AXIS_MON/VALID_AT_RESET_EXIT", UVM_NO_ACTION);
 - Only the report changes. The check still runs, and what it does beside the report stays.
 - The setting is per agent. The other agents report the check as before.
 - The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. Then give the full ID, with the agent tag: `TX/AXIS_MON/VALID_AT_RESET_EXIT`.
-- A `UVM_FATAL` is not a check. These methods do not change it.
+- A `UVM_FATAL` is not a check: `set_check_severity()` does not change it (`set_check_action()` also sets the `UVM_FATAL` action for the ID so a check promoted to `UVM_FATAL` keeps its configured action).
+- `AXIS_TRANS/GET_DATA_BYTES` (`UVM_WARNING` from `ovip_axi_stream_trans::get_data_bytes` when `bus_width == 0`) is reported from a `uvm_object`, not from an agent component, so `cfg.set_check_*` does not change it.
 
 ### Monitor checks
 
@@ -202,13 +203,13 @@ All are `UVM_WARNING`.
 | Message ID | Reported by | Reports |
 |---|---|---|
 | `AXIS_DRV/TR_CHK` | master driver | A field of the item that does not fit the configured width of its signal. |
-| `AXIS_DRV` | master driver | An item with no beats. The driver ignores it. |
+| `AXIS_DRV/EMPTY_ITEM` | master driver | An item with no beats. The driver ignores it. |
 | `AXIS_DRV/TREADY_PATTERN` | slave driver | A TREADY pattern whose cycles sum to 0. The driver plays always-ready. |
 | `AXIS_DRV/TREADY_PATTERN_UNUSED` | slave driver | `put_tready_pattern` on an agent with `tready_en` 0. |
 
 ## Reading further
 
-This README covers the surface most users hit day-to-day. For the edge cases -- every spec-rule monitor check in `src/ovip_axi_stream_monitor.sv`, the transmitter's per-beat lane handling in `src/ovip_axi_stream_master_driver.sv`, the scoreboard's per-TID FIFO policy in `src/ovip_axi_stream_scoreboard.sv` -- **the code is the authoritative reference**. Every source file opens with a short header explaining what it does and where to look next. If you hit something the README should spell out and doesn't, an issue or PR is welcome.
+This README covers the surface most users hit day-to-day. For the edge cases -- every spec-rule monitor check in `src/ovip_axi_stream_monitor.sv`, the transmitter's per-beat lane handling in `src/ovip_axi_stream_master_driver.sv`, the scoreboard's per-stream (`{TID, TDEST}`) FIFO policy in `src/ovip_axi_stream_scoreboard.sv` -- **the code is the authoritative reference**. Every source file opens with a short header explaining what it does and where to look next. If you hit something the README should spell out and doesn't, an issue or PR is welcome.
 
 ## License
 

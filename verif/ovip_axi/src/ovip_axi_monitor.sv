@@ -293,7 +293,7 @@ endtask : rst_monitor
 
 
 function ovip_axi_trans ovip_axi_monitor::new_transaction();
-	new_transaction = ovip_axi_trans::type_id::create($sformatf("axi_tr_%0d",++transaction_counter));
+	new_transaction = ovip_axi_trans::type_id::create($sformatf("axi_tr_%0d",++transaction_counter), this);
 	new_transaction.bus_width = cfg.bus_width;
 	//void'(begin_tr(tr));
 	// analysis_port_cont gets the item from send_new_transaction(), when its
@@ -639,7 +639,7 @@ function void ovip_axi_monitor::sample_write_data(ovip_axi_trans tr);
 	// This is relevant for all beats in the case of narrow transfers,
 	// always necessary on the first beat due to potential unaligned access,
 	// and on every beat of a FIXED burst, which repeats the first beat's lanes.
-	if(tr.is_narrow_transfer || (tr.valid_address_phase && (tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED)))
+	if(tr.burst_index <= tr.len && (tr.is_narrow_transfer || (tr.valid_address_phase && (tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED))))
 	begin
 		string err_msg[$];
 		if(!tr.check_strb(tr.burst_index, tr.burst_index, err_msg))
@@ -702,7 +702,7 @@ function void ovip_axi_monitor::sample_read_data(ovip_axi_trans tr);
 	ovip_axi_data_t	rdata = vif.monitor_cb.rdata & DATA_MASK;
 	// FIXED only after an address phase: the R stability check samples into
 	// address-less items, whose burst field reads FIXED (2'b00) by default.
-	if(cfg.auto_byte_lanes_alignment && (tr.is_narrow_transfer || tr.burst_index == 0
+	if(cfg.auto_byte_lanes_alignment && tr.burst_index <= tr.len && (tr.is_narrow_transfer || tr.burst_index == 0
 			|| (tr.valid_address_phase && tr.burst == OVIP_AXI_BURST_FIXED)))
 			rdata >>= tr.transfer_starting_byte_lane[tr.burst_index]*8;
 	tr.data_beats[tr.burst_index] = rdata;
@@ -776,7 +776,7 @@ function void ovip_axi_monitor::check_wr_data_phase_post_address(ovip_axi_trans 
 
 	if(cfg.auto_byte_lanes_alignment)
 	begin
-		for(int ii=0; ii<tr.burst_index; ii++)
+		for(int ii=0; ii<=last_beat; ii++)
 		begin
 			tr.strb_beats[ii] >>= tr.transfer_starting_byte_lane[ii];
 			tr.data_beats[ii] >>= tr.transfer_starting_byte_lane[ii]*8;
@@ -1238,8 +1238,9 @@ endtask : rdata_phase_monitor
 
 
 function void ovip_axi_monitor::send_rsp_req(ovip_axi_trans tr);
-	ovip_axi_trans rsp_req = ovip_axi_trans::type_id::create("rsp_req");
-	rsp_req.copy(tr);
+	ovip_axi_trans rsp_req;
+	if(!$cast(rsp_req, tr.clone())) `uvm_fatal("CAST_FAILED", "ovip_axi_monitor::send_rsp_req: clone failed")
+	rsp_req.set_name("rsp_req");
 	pending_rsp_req.push_back(rsp_req);
 endfunction : send_rsp_req
 

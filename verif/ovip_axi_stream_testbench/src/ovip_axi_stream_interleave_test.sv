@@ -47,13 +47,20 @@ class ovip_axi_stream_interleave_test extends ovip_axi_stream_base_test;
 		wire_transfer(1, 0, 32'h12, 1);
 		wire_transfer(2, 0, 32'h22, 1);
 
-		// 2. one TID, two TDEST values
+		// 2. one TID, two TDEST values (both completion orders)
 		sb.exp_ap.write(wire_packet(3, 1, '{32'h31, 32'h32}));
 		sb.exp_ap.write(wire_packet(3, 2, '{32'h41, 32'h42}));
 		wire_transfer(3, 1, 32'h31, 0);
 		wire_transfer(3, 2, 32'h41, 0);
 		wire_transfer(3, 1, 32'h32, 1);
 		wire_transfer(3, 2, 32'h42, 1);
+
+		sb.exp_ap.write(wire_packet(3, 1, '{32'h33, 32'h34}));
+		sb.exp_ap.write(wire_packet(3, 2, '{32'h43, 32'h44}));
+		wire_transfer(3, 1, 32'h33, 0);
+		wire_transfer(3, 2, 32'h43, 0);
+		wire_transfer(3, 2, 32'h44, 1);   // TDEST 2 completes before TDEST 1
+		wire_transfer(3, 1, 32'h34, 1);
 
 		// 3. TID 5 open across two packets of TID 6, then TID 5 again
 		sb.exp_ap.write(wire_packet(5, 0, '{32'h51, 32'h52}));
@@ -83,9 +90,15 @@ class ovip_axi_stream_interleave_test extends ovip_axi_stream_base_test;
 		wire_transfer(1, 0, 32'h73, 1);
 		wire_transfer(2, 0, 32'h83, 1);
 
+		// 5. actual arrives on act_ap before expected is written to exp_ap
+		wire_transfer(7, 1, 32'h91, 0);
+		wire_transfer(7, 1, 32'h92, 1);
+		repeat(2) @(tx_vif.master_cb);
+		sb.exp_ap.write(wire_packet(7, 1, '{32'h91, 32'h92}));
+
 		repeat(10) @(tx_vif.master_cb);
-		if(sb.matched != 10)
-			`uvm_error("INTERLEAVE_TEST", $sformatf("the scoreboard matched %0d packets, 10 sent", sb.matched))
+		if(sb.matched != 13)
+			`uvm_error("INTERLEAVE_TEST", $sformatf("the scoreboard matched %0d packets, 13 sent", sb.matched))
 		phase.drop_objection(this);
 	endtask
 endclass : ovip_axi_stream_interleave_test

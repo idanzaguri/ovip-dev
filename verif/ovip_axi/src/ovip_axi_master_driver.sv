@@ -292,7 +292,7 @@ endtask : raddr_phase_driver
 function void ovip_axi_master_driver::sample_rd_response(ovip_axi_trans tr);
 
 	ovip_axi_data_t	rdata = vif.master_cb.rdata & DATA_MASK;
-	if(cfg.auto_byte_lanes_alignment && (tr.is_narrow_transfer || tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED))
+	if(cfg.auto_byte_lanes_alignment && tr.burst_index <= tr.len && (tr.is_narrow_transfer || tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED))
 			rdata >>= tr.transfer_starting_byte_lane[tr.burst_index]*8;
 	tr.data_beats[tr.burst_index] = rdata;
 
@@ -420,7 +420,7 @@ endfunction : drive_w_channel_reset_values
 function void ovip_axi_master_driver::drive_w_channel(ovip_axi_trans tr);
 	ovip_axi_data_t wdata;
 	ovip_axi_strb_t wstrb;
-	if(cfg.auto_byte_lanes_alignment && (tr.is_narrow_transfer || tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED))
+	if(cfg.auto_byte_lanes_alignment && tr.burst_index <= tr.len && (tr.is_narrow_transfer || tr.burst_index == 0 || tr.burst == OVIP_AXI_BURST_FIXED))
 	begin
 		wdata = tr.data_beats[tr.burst_index]<<tr.transfer_starting_byte_lane[tr.burst_index]*8;
 		wstrb = tr.strb_beats[tr.burst_index]<<tr.transfer_starting_byte_lane[tr.burst_index];
@@ -794,10 +794,10 @@ task ovip_axi_master_driver::transaction_acceptor();
 	begin
 		@(vif.master_cb iff
 			// End of READ transaction - a new READ slot is now available!
-			(vif.master_cb.rvalid && vif.monitor_cb.rready && (vif.master_cb.rlast || cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE))
+			(cfg.interface_type != OVIP_AXI_WRITE_ONLY_INTERFACE && vif.master_cb.rvalid && vif.monitor_cb.rready && (vif.master_cb.rlast || cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE))
 			||
 			// End of WRITE transaction - a new WRITE slot is now available!
-			(vif.master_cb.bvalid && vif.monitor_cb.bready)
+			(cfg.interface_type != OVIP_AXI_READ_ONLY_INTERFACE && vif.master_cb.bvalid && vif.monitor_cb.bready)
 			||
 			// There is a pending transation
 			(req_fifo.size() || queued_trans.size())
@@ -805,8 +805,8 @@ task ovip_axi_master_driver::transaction_acceptor();
 
 
 		// Checks for finished transactions and updates the `num_outstanding_*` variables accordingly.
-		if(vif.master_cb.rvalid && vif.monitor_cb.rready && (vif.master_cb.rlast || cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE)) --num_outstanding_rd;
-		if(vif.master_cb.bvalid && vif.monitor_cb.bready) --num_outstanding_wr;
+		if(cfg.interface_type != OVIP_AXI_WRITE_ONLY_INTERFACE && vif.master_cb.rvalid && vif.monitor_cb.rready && (vif.master_cb.rlast || cfg.protocol_type == OVIP_PROTOCOL_AXI4_LITE)) --num_outstanding_rd;
+		if(cfg.interface_type != OVIP_AXI_READ_ONLY_INTERFACE && vif.master_cb.bvalid && vif.monitor_cb.bready) --num_outstanding_wr;
 
 
 		while( // There are transactions and available slots for them

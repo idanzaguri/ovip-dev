@@ -444,8 +444,8 @@ slave_cfg.set_check_action("AXI_MON/AXCACHE_RESERVED", UVM_NO_ACTION);
 - Call the methods before the agent's `connect_phase`, where you set the other `cfg` fields. The agent applies them in `connect_phase` to its monitor, its driver and its sequencer. A sequence reports through the sequencer it runs on, so the checks of the slave sequence are covered.
 - Only the report changes. The check still runs, and what it does beside the report stays. For example a burst across a 4K boundary still sets `tr.monitor_error`, so the base slave sequence still answers SLVERR.
 - The setting is per agent. The other agents report the check as before.
-- The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. Then give the full ID, with the agent tag: `M/AXI_MON/AXCACHE_RESERVED`.
-- A `UVM_FATAL` is not a check. These methods do not change it.
+- The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. For the monitor, give the ID with the agent tag (`M/AXI_MON/AXCACHE_RESERVED`); drivers, sequences and `ovip_axi_trans_logger` report with the plain ID (`cfg.set_check_*` sets both forms).
+- A `UVM_FATAL` is not a check: `set_check_severity()` does not change it (`set_check_action()` also sets the `UVM_FATAL` action for the ID so a check promoted to `UVM_FATAL` keeps its configured action).
 
 ### Monitor checks
 
@@ -501,6 +501,8 @@ All are `UVM_ERROR`.
 | `AXI_MASTER_DRV/RDATA` | `UVM_ERROR` | master driver | Read data with an ID that no read of the driver waits for. |
 | `SLAVE_SEQ/OUT_OF_RANGE` | `UVM_ERROR` | base slave sequence | A request that touches an address outside the valid ranges of the memory. |
 | `OVIP_AXI/BAD_WR_RESP` | `UVM_WARNING` | base slave sequence | A write whose response is an error. The memory is not updated. |
+| `AXI_SIMPLE_SEQ/PAGE_4K` | `UVM_WARNING` | `ovip_axi_simple_rd_bursts_seq`, `ovip_axi_simple_wr_bursts_seq` | A random-address INCR burst whose byte length exceeds a 4KB page. |
+| `AXI_LOG` | `UVM_WARNING` | `ovip_axi_trans_logger` | A transaction log file that could not be opened. |
 
 The master driver still refuses an item that has a `TR_CHK/...` problem (see [Items the driver refuses](#items-the-driver-refuses)).
 

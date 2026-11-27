@@ -1,0 +1,12 @@
+# Test configuration file for regression
+tests:
+  {% for test in ["ovip_ace_smoke_test", "ovip_ace_snoop_handshake_test", "ovip_ace_snoop_checks_test", "ovip_ace_rack_wack_test", "ovip_ace_read_checks_test", "ovip_ace_write_checks_test", "ovip_ace_lite_test", "ovip_ace_xz_stability_test", "ovip_ace_mid_test_reset_test", "ovip_ace_rand_compare_test", "ovip_ace_mixed_axi_test", "ovip_ace_check_reports_config_test"] %}
+  - block: "ovip_ace_testbench"
+    test: {{ test }}
+    weight: 1
+  {% endfor %}
+
+repeat: 5
+max_parallel: 4
+stop_on_fail: true
+codecov: false

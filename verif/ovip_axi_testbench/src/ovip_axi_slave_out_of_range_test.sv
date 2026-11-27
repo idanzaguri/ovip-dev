@@ -90,6 +90,50 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 			`uvm_error("RANGE", $sformatf("%s access at 0x%0h inside the range: read 0x%0h, wrote 0x%0h", size.name(), addr, rd.data_beats[0], wdata))
 	endtask : write_and_read_back
 
+	// A burst of `beats_data` of `size` and `burst` at `addr`, and its
+	// read-back: both OKAY, and every beat matches (for FIXED, the last beat
+	// written). With auto_byte_lanes_alignment, an unaligned first beat (and
+	// every beat of FIXED) carries size_bytes - addr % size_bytes bytes.
+	task write_and_read_back_burst(ovip_axi_addr_t addr, ovip_axi_size_t size, ovip_axi_burst_t burst, ovip_axi_data_t beats_data[$]);
+		ovip_axi_slave_out_of_range_items_seq wr_seq = ovip_axi_slave_out_of_range_items_seq::type_id::create("wr_burst_seq");
+		ovip_axi_slave_out_of_range_items_seq rd_seq = ovip_axi_slave_out_of_range_items_seq::type_id::create("rd_burst_seq");
+		ovip_axi_trans wr = ovip_axi_trans::type_id::create("wr_burst_tr");
+		ovip_axi_trans rd = ovip_axi_trans::type_id::create("rd_burst_tr");
+		int size_bytes = 1 << size;
+		wr.tr_type = OVIP_AXI_WRITE_TRANS;
+		wr.addr    = addr;
+		wr.len     = beats_data.size() - 1;
+		wr.size    = size;
+		wr.burst   = burst;
+		foreach(beats_data[ii])
+		begin
+			int valid_bytes = (ii == 0 || burst == OVIP_AXI_BURST_FIXED) ? (size_bytes - (addr % size_bytes)) : size_bytes;
+			ovip_axi_data_t dmask = (ovip_axi_data_t'(1) << (valid_bytes * 8)) - 1;
+			wr.data_beats.push_back(beats_data[ii] & dmask);
+			wr.strb_beats.push_back((ovip_axi_strb_t'(1) << valid_bytes) - 1);
+		end
+		wr_seq.items.push_back(wr);
+		wr_seq.start(master_agent.sqr);
+
+		rd.tr_type = OVIP_AXI_READ_TRANS;
+		rd.addr    = addr;
+		rd.len     = beats_data.size() - 1;
+		rd.size    = size;
+		rd.burst   = burst;
+		rd_seq.items.push_back(rd);
+		rd_seq.start(master_agent.sqr);
+
+		if(wr.resp != OVIP_AXI_RESP_OKAY || rd.resp != OVIP_AXI_RESP_OKAY)
+			`uvm_error("RANGE", $sformatf("%s %s burst at 0x%0h inside the range: the write answered %s and the read %s", burst.name(), size.name(), addr, wr.resp.name(), rd.resp.name()))
+		else
+			foreach(beats_data[ii])
+			begin
+				ovip_axi_data_t exp = (burst == OVIP_AXI_BURST_FIXED) ? wr.data_beats[$] : wr.data_beats[ii];
+				if(rd.data_beats[ii] != exp)
+					`uvm_error("RANGE", $sformatf("%s %s burst at 0x%0h beat %0d: read 0x%0h, expected 0x%0h", burst.name(), size.name(), addr, ii, rd.data_beats[ii], exp))
+			end
+	endtask : write_and_read_back_burst
+
 	// A write and a read of one beat that are refused: SLVERR.
 	task refused(ovip_axi_addr_t addr, ovip_axi_size_t size);
 		ovip_axi_trans wr, rd;
@@ -149,6 +193,11 @@ class ovip_axi_slave_out_of_range_test extends ovip_axi_base_test;
 		refused('h1000, OVIP_AXI_SIZE_1B);
 		refused('h1102, OVIP_AXI_SIZE_1B);
 		refused('h1100, OVIP_AXI_SIZE_4B);
+		// Unaligned 4B INCR and FIXED bursts starting at 0x1002: their first
+		// size-aligned container starts at 0x1000 (outside the range), but the
+		// bursts only touch bytes from 0x1002 onward, which are inside.
+		write_and_read_back_burst('h1002, OVIP_AXI_SIZE_4B, OVIP_AXI_BURST_INCR,  '{64'hBEEF, 64'hCAFE_BABE});
+		write_and_read_back_burst('h1002, OVIP_AXI_SIZE_4B, OVIP_AXI_BURST_FIXED, '{64'h1122, 64'h3344});
 
 		// the report, once per refused request, when the knob is on
 		slave_seq.report_out_of_range = 1;

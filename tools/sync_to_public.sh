@@ -62,10 +62,14 @@ if [[ -z "$PUBLIC_REPO" ]]; then
     exit 2
 fi
 
-# Sanity check: are we at the dev repo root?
+# Sanity check: are we at the dev repo root, and is the working tree clean?
 if [[ ! -d verif/ovip_axi || ! -d examples ]]; then
     echo "error: run this from the ovip-dev repo root" >&2
     exit 2
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+    echo "error: working tree is not clean; commit or stash changes before syncing" >&2
+    exit 1
 fi
 
 DEV_SHA=$(git rev-parse --short HEAD)
@@ -74,21 +78,24 @@ SCRATCH=$(mktemp -d)
 trap "rm -rf '$SCRATCH'" EXIT
 
 echo "[sync] cloning $PUBLIC_REPO -> $SCRATCH"
-git clone --depth=1 "$PUBLIC_REPO" "$SCRATCH"
+git clone --depth=50 "$PUBLIC_REPO" "$SCRATCH"
 
 echo "[sync] clearing tracked files in scratch"
 (cd "$SCRATCH" && git ls-files -z | xargs -0r rm -f)
 
-echo "[sync] copying allowlisted paths"
+echo "[sync] archiving allowlisted paths from HEAD"
+archive_paths=()
 for p in "${PUBLIC_PATHS[@]}"; do
-    if [[ ! -e "$p" ]]; then
-        echo "  warning: $p does not exist; skipping" >&2
+    if ! git cat-file -e "HEAD:$p" 2>/dev/null; then
+        echo "  warning: $p does not exist in HEAD; skipping" >&2
         continue
     fi
     echo "  + $p"
-    # --relative preserves the directory structure under SCRATCH/
-    rsync -a --relative "./$p" "$SCRATCH/"
+    archive_paths+=("$p")
 done
+if (( ${#archive_paths[@]} )); then
+    git archive HEAD -- "${archive_paths[@]}" | tar -x -C "$SCRATCH"
+fi
 
 # Drop empty directories that may be left behind from the clear above.
 (cd "$SCRATCH" && find . -type d -empty -not -path './.git*' -delete)
@@ -124,8 +131,15 @@ git diff --cached --stat | tail -30
 # full history instead. cwd here is the shallow public clone, so `git log -1`
 # reads the previous sync commit; dev-repo queries use `git -C "$DEV_ROOT"`.
 # -----------------------------------------------------------------------------
-LAST_SYNC_SHA=$(git log -1 --format=%B 2>/dev/null \
+# Search recent public history for the newest sync commit (external PR commits
+# may have been merged on top of it since the last sync).
+LAST_SYNC_SHA=$(git log --grep='^Sync from ovip-dev @ ' -n 1 --format=%B 2>/dev/null \
     | sed -n 's/^Sync from ovip-dev @ \([0-9a-f]\{4,\}\).*/\1/p' | head -1)
+if [[ -z "$LAST_SYNC_SHA" ]] && [[ -f .git/shallow ]]; then
+    git fetch --deepen=200 -q origin || true
+    LAST_SYNC_SHA=$(git log --grep='^Sync from ovip-dev @ ' -n 1 --format=%B 2>/dev/null \
+        | sed -n 's/^Sync from ovip-dev @ \([0-9a-f]\{4,\}\).*/\1/p' | head -1)
+fi
 if [[ -n "$LAST_SYNC_SHA" ]] && \
    git -C "$DEV_ROOT" cat-file -e "${LAST_SYNC_SHA}^{commit}" 2>/dev/null; then
     CREDIT_RANGE="${LAST_SYNC_SHA}..HEAD"

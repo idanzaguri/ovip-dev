@@ -94,7 +94,8 @@ class ovip_axi_simple_bursts_seq_test extends ovip_axi_base_test;
 			// tr_pool holds the responses in the order they came back, so the
 			// address says which write this is
 			ovip_axi_trans tr = seq.tr_pool[k];
-			ovip_bytestream expected = old_bytes[(tr.addr - base - offset) / 'h40];
+			int wr_idx = int'((tr.addr - base - offset) / 'h40);
+			ovip_bytestream expected = old_bytes[wr_idx];
 			ovip_bytestream after;
 			int pos = 0;
 			foreach(tr.strb_beats[b])

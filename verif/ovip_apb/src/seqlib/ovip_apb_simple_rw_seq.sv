@@ -40,7 +40,7 @@ class ovip_apb_simple_rw_seq extends ovip_apb_base_master_sequence;
 
 		for(int ii = 0; ii < num_transfers; ii++)
 		begin
-			ovip_apb_trans tr = ovip_apb_trans::type_id::create($sformatf("wr_%0d", ii));
+			ovip_apb_trans tr = ovip_apb_trans::type_id::create($sformatf("wr_%0d", ii), null, get_full_name());
 			ovip_apb_addr_t addr = base_addr + (($urandom_range(slots-1, 0)) * data_width);
 			tr.addr  = addr;
 			tr.write = 1;

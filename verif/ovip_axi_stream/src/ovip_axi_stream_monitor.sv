@@ -405,12 +405,17 @@ task ovip_axi_stream_monitor::bus_monitor();
 	ovip_axi_stream_id_t   tid;
 	ovip_axi_stream_dest_t tdest;
 	stream_key_t           key;
+	// The thread starts on the first clock edge with ARESETn HIGH. A transfer
+	// on that edge is taken like one on any later edge.
+	bit on_start_edge = 1;
 
 	forever
 	begin
 		// A transfer. Without TREADY on the interface it counts as HIGH (spec
 		// section 3.1.1): every cycle with TVALID HIGH is a transfer.
-		@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.tvalid && (!cfg.tready_en || vif.monitor_cb.tready));
+		if(!(on_start_edge && (vif.monitor_cb.tvalid & (!cfg.tready_en | vif.monitor_cb.tready)) === 1'b1))
+			@(vif.monitor_cb iff vif.monitor_cb.aresetn && vif.monitor_cb.tvalid && (!cfg.tready_en || vif.monitor_cb.tready));
+		on_start_edge = 0;
 
 		// The stream of this transfer, and its open packet.
 		tid   = cfg.tid_en   ? (vif.monitor_cb.tid   & ID_MASK)   : '0;
@@ -421,7 +426,7 @@ task ovip_axi_stream_monitor::bus_monitor();
 			tr = open_tr[key];
 		else
 		begin
-			tr = ovip_axi_stream_trans::type_id::create("axis_tr");
+			tr = ovip_axi_stream_trans::type_id::create("axis_tr", this);
 			tr.bus_width           = cfg.tdata_width;
 			tr.tuser_bits_per_byte = cfg.tuser_bits_per_byte;
 			tr.tvalid_assert_time  = $realtime; // the first handshake, not the TVALID rise
@@ -581,8 +586,9 @@ function void ovip_axi_stream_monitor::send_rsp_req(ovip_axi_stream_trans tr);
 	if(cfg.is_active   != UVM_ACTIVE)              return;
 	if(!has_rsp_req_reader)                        return;
 	begin
-		ovip_axi_stream_trans rsp = ovip_axi_stream_trans::type_id::create("rsp_req");
-		rsp.copy(tr);
+		ovip_axi_stream_trans rsp;
+		if(!$cast(rsp, tr.clone())) `uvm_fatal("CAST_FAILED", "ovip_axi_stream_monitor::send_rsp_req: clone failed")
+		rsp.set_name("rsp_req");
 		pending_rsp_req.push_back(rsp);
 	end
 endfunction : send_rsp_req

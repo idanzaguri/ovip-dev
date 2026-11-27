@@ -59,6 +59,46 @@ class axi_bad_dba_seq extends uvm_sequence#(ovip_axi_trans);
 		finish_item(tr);
 		get_response(rsp);
 
+		// Narrow INCR writes (4B on an 8B bus) with 2 data beats (len=1) while
+		// AWLEN is forced to 0 on the wire, both address-first (sample_write_data)
+		// and data-before-address (check_wr_data_phase_post_address). Beat 1 uses
+		// upper lanes [7:4] (wstrb=8'hF0): without the burst_index <= len guard,
+		// transfer_starting_byte_lane[1] reads 0 out of bounds and triggers a
+		// false AXI_MON/INVALID_WSTRB error.
+		#100ns;
+		tr = ovip_axi_trans::type_id::create("narrow_addr_first");
+		start_item(tr);
+		tr.tr_type = OVIP_AXI_WRITE_TRANS;
+		tr.size    = OVIP_AXI_SIZE_4B;
+		tr.burst   = OVIP_AXI_BURST_INCR;
+		tr.addr    = 'h0;
+		tr.id      = 3;
+		tr.len     = 1;
+		tr.strb_beats = '{'hf, 'hf};
+		tr.data_beats = '{'h1111_2222, 'h3333_4444};
+		assert(uvm_hdl_force("tb.master_axi_if.awlen", 0));
+		tr.data_start_event = OVIP_AXI_DATA_START_EV_ADDR_DRIVEN;
+		finish_item(tr);
+		get_response(rsp);
+
+		#100ns;
+		tr = ovip_axi_trans::type_id::create("narrow_dba");
+		start_item(tr);
+		tr.tr_type = OVIP_AXI_WRITE_TRANS;
+		tr.size    = OVIP_AXI_SIZE_4B;
+		tr.burst   = OVIP_AXI_BURST_INCR;
+		tr.addr    = 'h0;
+		tr.id      = 4;
+		tr.len     = 1;
+		tr.strb_beats = '{'hf, 'hf};
+		tr.data_beats = '{'h5555_6666, 'h7777_8888};
+		assert(uvm_hdl_force("tb.master_axi_if.awlen", 0));
+		tr.data_start_event = OVIP_AXI_DATA_START_EV_BEFORE_ADDR;
+		tr.addr_phase_delay = 20;
+		finish_item(tr);
+		get_response(rsp);
+		assert(uvm_hdl_release("tb.master_axi_if.awlen"));
+
 	endtask : body
 endclass
 
@@ -114,6 +154,12 @@ class ovip_axi_bad_dba_test extends ovip_axi_base_test;
 			custom_report_server.expected_errors.push_back("xLAST was asserted on transfer #11, but the address phase AxLEN indicates it should be on transfer #12.");
 			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 11 transfers, but the address phase specified an AWLEN of 9!");
 			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 11 transfers, but the address phase specified an AWLEN of 9!");
+			custom_report_server.expected_errors.push_back("Missing xLAST: The expected xLAST assertion on transfer #1 \\(as per AxLEN=0\\) was not observed.");
+			custom_report_server.expected_errors.push_back("Missing xLAST: The expected xLAST assertion on transfer #1 \\(as per AxLEN=0\\) was not observed.");
+			custom_report_server.expected_errors.push_back("xLAST was asserted on transfer #2, but the address phase AxLEN indicates it should be on transfer #1.");
+			custom_report_server.expected_errors.push_back("xLAST was asserted on transfer #2, but the address phase AxLEN indicates it should be on transfer #1.");
+			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 2 transfers, but the address phase specified an AWLEN of 0!");
+			custom_report_server.expected_errors.push_back("Transaction length mismatch. Data phase indicated a total of 2 transfers, but the address phase specified an AWLEN of 0!");
 
 			seq.start(master_agent.sqr);
 		end

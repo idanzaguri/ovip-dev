@@ -61,6 +61,36 @@ class ovip_axi_stream_tready_pattern_test extends ovip_axi_stream_base_test;
 		if(sb.matched != 2)
 			`uvm_error("TREADY_PAT_TEST", $sformatf("the scoreboard matched %0d packets, 2 sent", sb.matched))
 
+		// Pre-reset patterns waiting in tready_pattern_mb are flushed on reset
+		// so the receiver returns to cfg.default_tready_pattern (always HIGH).
+		@(rx_vif.slave_cb);
+		rx_agent.slave_drv.put_tready_pattern('{10, 1}, 0);
+		rx_agent.slave_drv.put_tready_pattern('{10, 1}, 0);
+		if(!uvm_hdl_force("tb.aresetn", 1'b0))
+			`uvm_fatal("TREADY_PAT_TEST", "uvm_hdl_force(tb.aresetn) failed")
+		repeat(3) @(rx_vif.slave_cb);
+		if(!uvm_hdl_force("tb.aresetn", 1'b1))
+			`uvm_fatal("TREADY_PAT_TEST", "uvm_hdl_force(tb.aresetn) failed")
+		repeat(2) @(rx_vif.slave_cb);
+		if(rx_vif.monitor_cb.tready !== 1'b1)
+			`uvm_error("TREADY_PAT_TEST", "a pre-reset pattern survived reset instead of returning to default_tready_pattern")
+
+		// A pattern given with put_tready_pattern during reset is played after
+		// the release (README Reset section).
+		if(!uvm_hdl_force("tb.aresetn", 1'b0))
+			`uvm_fatal("TREADY_PAT_TEST", "uvm_hdl_force(tb.aresetn) failed")
+		repeat(2) @(rx_vif.slave_cb);
+		rx_agent.slave_drv.put_tready_pattern('{4, 1}, 0);
+		@(rx_vif.slave_cb);
+		if(!uvm_hdl_force("tb.aresetn", 1'b1))
+			`uvm_fatal("TREADY_PAT_TEST", "uvm_hdl_force(tb.aresetn) failed")
+		repeat(2) @(rx_vif.slave_cb);
+		if(rx_vif.monitor_cb.tready !== 1'b0)
+			`uvm_error("TREADY_PAT_TEST", "a pattern given during reset did not hold TREADY LOW after release")
+		repeat(4) @(rx_vif.slave_cb);
+		if(rx_vif.monitor_cb.tready !== 1'b1)
+			`uvm_error("TREADY_PAT_TEST", "the pattern given during reset did not reach its HIGH phase")
+
 		phase.drop_objection(this);
 	endtask
 endclass : ovip_axi_stream_tready_pattern_test

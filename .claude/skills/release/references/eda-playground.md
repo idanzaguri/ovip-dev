@@ -20,8 +20,7 @@ The bundles to run, and what each one proves:
 | Bundle | Top | Runs | Proves |
 |---|---|---|---|
 | `all` | generated `tb` | 1 per simulator | the whole family compiles and elaborates together |
-| `apb`, `axi_stream`, `axi` | the VIP's testbench | every test per simulator | the test suites pass |
-| `ace` | `examples/ovip_ace/01_coherent_loopback` | 1 per simulator | the ACE example runs (no testbench yet) |
+| `apb`, `axi_stream`, `ace`, `axi` | the VIP's testbench | every test per simulator | the test suites pass |
 
 ## Step by step
 
@@ -64,9 +63,8 @@ The bundles to run, and what each one proves:
      only `testbench.sv`, the files went to the design input: run
      `document.getElementById('designFileupload').value = ''` and upload again
      with the other ref, dialog still open.
-6. Start: `__ovip.start(__ovip.tests(), ['vcs', 'xcelium'])`. For `all` and
-   `ace` there is no `TEST_NAME`, so `tests()` is empty and one run per
-   simulator happens. The runner swaps the active `TEST_NAME` define, clicks
+6. Start: `__ovip.start(__ovip.tests(), ['vcs', 'xcelium'])`. For `all` there
+   is no `TEST_NAME`, so `tests()` is empty and one run per simulator happens. The runner swaps the active `TEST_NAME` define, clicks
    Run, waits for the last log line `Done`, posts the log, and moves on.
 7. Poll with `await __ovip.sleep(40000); __ovip.status()` (the tool's own
    limit is 45 s). `bad` lists runs with errors, fatals, compile errors or
@@ -86,9 +84,6 @@ The bundles to run, and what each one proves:
 
 ## Known noise, not failures
 
-- VCS: `Warning-[TLRCE] Too large repetition count expression` on
-  `repeat (size) bytes.push_back($urandom)` in `ovip_mem.sv` (`size` is
-  64-bit). Present in every run since before v0.4.0.
 - Xcelium: `xmsim: *W,PRPASZ` on `uvm_string_to_bits` / `uvm_bits_to_string`,
   a probe-size notice from the Playground's run setup.
 - VCS: `Warning-[LINX_KRNL] Unsupported Linux kernel` in every VCS log since

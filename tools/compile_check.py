@@ -72,7 +72,7 @@ COMP_WAIVE = {
     "vcs":     [],
     "xcelium": [],
 }
-RUN_FAIL = [r"UVM_ERROR.* @", r"UVM_FATAL.*@", r"^# \*\* Error", r"\$fatal"]
+RUN_FAIL = [r"UVM_ERROR.* @", r"UVM_FATAL.*@", r"^#? ?\*\* Error", r"^#? ?\*\* Fatal", r"\$fatal"]
 
 GREEN, RED, YELLOW, GREY, RESET = "\033[92m", "\033[91m", "\033[93m", "\033[90m", "\033[0m"
 
@@ -334,12 +334,17 @@ def eda_bundle_and_compile(vip_short, args, variant):
 
     note = f"{len(sources)} of {len(list(bundle.glob('eda_*.sv')))} files, top {top}"
     if args.run and variant == "site":
+        run_log = bundle / "run.log"
         rc = run(["vsim", "-c", "-work", "work", "-do", "run -all; quit", top],
-                 bundle, bundle / "run.log", env=sim_env())
-        errors, _, first = scan_log(bundle / "run.log", RUN_FAIL, [], COMP_WAIVE[key])
+                 bundle, run_log, env=sim_env())
+        errors, _, first = scan_log(run_log, RUN_FAIL, [], COMP_WAIVE[key])
         secs = time.time() - t0
         if rc or errors:
-            return Result(stage, name, "FAIL", secs, bundle / "run.log", first or f"exit {rc}")
+            return Result(stage, name, "FAIL", secs, run_log, first or f"exit {rc}")
+        run_txt = run_log.read_text(errors="replace") if run_log.is_file() else ""
+        marker = "OVIP: compiled and elaborated" if vip_short == "all" else "--- UVM Report Summary ---"
+        if marker not in run_txt:
+            return Result(stage, name, "FAIL", secs, run_log, f"missing {marker!r} in run log")
         note += ", ran clean"
     return Result(stage, name, "PASS", secs, log, note)
 
@@ -385,6 +390,9 @@ def run_example(example_dir, args):
         return Result("examples", name, "FAIL", secs, log, first or f"exit {rc}")
     if warnings and args.pedant:
         return Result("examples", name, "FAIL", secs, log, f"{warnings} warning(s), --pedant")
+    run_txt = log.read_text(errors="replace") if log.is_file() else ""
+    if "--- UVM Report Summary ---" not in run_txt:
+        return Result("examples", name, "FAIL", secs, log, "missing '--- UVM Report Summary ---' in log")
     return Result("examples", name, "PASS", secs, log, "compiled + ran")
 
 
@@ -432,6 +440,8 @@ def main():
     p.add_argument("--keep", action="store_true",
                    help="keep the output directory from the previous run")
     args = p.parse_args()
+    if args.run and args.sim not in ("questa", "modelsim"):
+        raise SystemExit(f"error: --run is supported only with --sim questa or modelsim (got {args.sim!r})")
 
     stages = ALL_STAGES if args.stages == "all" else [s.strip() for s in args.stages.split(",")]
     for s in stages:

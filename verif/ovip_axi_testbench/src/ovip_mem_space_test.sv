@@ -297,17 +297,38 @@ class ovip_mem_space_test extends uvm_test;
 			expect_ok(r == w, "the last 16 bytes of the address space read back");
 			expect_ok(cmem[5].is_valid(64'hFFFF_FFFF_FFFF_F000, 'h1000) && !cmem[5].is_valid(64'hFFFF_FFFF_FFFF_EFFF, 2), "the sub is valid up to 2^64 and not below its range");
 			expect_ok(!a.is_valid(64'hFFFF_FFFF_FFFF_FFFC, 4), "an access that ends at 2^64 outside every range is not valid");
+			sp.add_region("bot", 0, 'h1000, it, 0);
+			expect_ok(!sp.covers(64'hFFFF_FFFF_FFFF_FFF8, 16), "covers() refuses a span that wraps past 2^64 into a region at 0");
+			expect_ok(!cmem[5].is_valid(64'hFFFF_FFFF_FFFF_FFF8, 16), "is_valid() refuses a span that wraps past 2^64 into a range at 0");
+			begin
+				ovip_mem_space_catcher bad_range = new("wrap_range", "MEM/BAD_RANGE");
+				ovip_mem_space_catcher bad_reg   = new("wrap_sub",   "MEM_SPACE/BAD_REGION");
+				uvm_report_cb::add(null, bad_range);
+				cmem[5].add_valid_range(64'hFFFF_FFFF_FFFF_F000, 'h2000);
+				uvm_report_cb::delete(null, bad_range);
+				expect_ok(bad_range.caught == 1 && cmem[5].num_valid_ranges() == 2, "add_valid_range refuses a range that wraps past 2^64");
+				uvm_report_cb::add(null, bad_reg);
+				sp.add_region("subwrap", 'h5000, 'h2000, it, 64'hFFFF_FFFF_FFFF_F000);
+				uvm_report_cb::delete(null, bad_reg);
+				expect_ok(bad_reg.caught == 1 && sp.num_regions() == 2, "add_region refuses a sub_base + size that wraps past 2^64");
+			end
 		end
 
-		// byte enables of another length than the data are refused
+		// byte enables of another length than the data, or a negative read size, are refused
 		begin
 			ovip_mem_space_catcher catcher = new("be", "MEM/BAD_ACCESS");
-			ovip_bytestream w = pattern('h100, 8);
+			ovip_mem_space_catcher sp_catcher = new("sp_neg", "MEM_SPACE/BAD_ACCESS");
+			ovip_bytestream w = pattern('h100, 8), r1, r2;
 			ovip_bitstream  be = '{1, 1, 1, 1};
 			uvm_report_cb::add(null, catcher);
 			cmem[6].write_bytestream('h100, w, be);
+			r1 = cmem[6].read_bytestream('h100, -4);
 			uvm_report_cb::delete(null, catcher);
-			expect_ok(catcher.caught == 1 && cmem[6].num_lines() == 0, "8 data bytes with 4 byte enables report MEM/BAD_ACCESS and write nothing");
+			expect_ok(catcher.caught == 2 && r1.size() == 0 && cmem[6].num_lines() == 0, "mismatched byte enables and negative read size report MEM/BAD_ACCESS and touch nothing");
+			uvm_report_cb::add(null, sp_catcher);
+			r2 = space.read_bytestream('h1000, -4);
+			uvm_report_cb::delete(null, sp_catcher);
+			expect_ok(sp_catcher.caught == 1 && r2.size() == 0, "ovip_mem_space::read_bytestream with negative size reports MEM_SPACE/BAD_ACCESS");
 		end
 
 		// a sub listed twice in a stripe is refused

@@ -23,13 +23,34 @@ class ovip_axi_stream_exit_from_reset_test extends ovip_axi_stream_base_test;
 		is_tx_active = UVM_PASSIVE;
 	endfunction
 
-	// 1. TVALID HIGH from time 0, and LOW again before the second cycle of the
-	//    reset of tb.sv
+	function void build_phase(uvm_phase phase);
+		super.build_phase(phase);
+		// Pure TVALID handshake link (no TREADY, no TLAST, no TDATA) so a
+		// wire-level TVALID force from time 0 completes a 1-beat packet on the
+		// very first rising ACLK edge (1.0ns).
+		tx_cfg.tready_en = 0; rx_cfg.tready_en = 0;
+		tx_cfg.tlast_en  = 0; rx_cfg.tlast_en  = 0;
+		tx_cfg.tkeep_en  = 0; rx_cfg.tkeep_en  = 0;
+		tx_cfg.tstrb_en  = 0; rx_cfg.tstrb_en  = 0;
+		tx_cfg.tid_en    = 0; rx_cfg.tid_en    = 0;
+		tx_cfg.tdest_en  = 0; rx_cfg.tdest_en  = 0;
+		tx_cfg.tdata_width = 0; rx_cfg.tdata_width = 0;
+	endfunction
+
+	// 1. TVALID forced HIGH directly on the wire from time 0 (bypassing the
+	//    clocking block, which would only take effect at 1000ps and be sampled
+	//    at 2000ps), then forced LOW and released at 1100ps before the second
+	//    clock edge: both monitors must capture the transfer at 1.0ns on
+	//    on_start_edge, and Verilator's 2-state logic variable returns to 0.
 	task run_phase(uvm_phase phase);
 		wire_idle();
-		tx_vif.master_cb.tvalid <= 1'b1;
+		if(!uvm_hdl_force("tb.axis_if.tvalid", 1'b1))
+			`uvm_fatal("EXIT_RST_TEST", "uvm_hdl_force(tb.axis_if.tvalid) failed")
 		#1100ps;
-		wire_idle();
+		if(!uvm_hdl_force("tb.axis_if.tvalid", 1'b0))
+			`uvm_fatal("EXIT_RST_TEST", "uvm_hdl_force(tb.axis_if.tvalid) failed")
+		if(!uvm_hdl_release("tb.axis_if.tvalid"))
+			`uvm_fatal("EXIT_RST_TEST", "uvm_hdl_release(tb.axis_if.tvalid) failed")
 	endtask
 
 	task set_aresetn(bit level);
@@ -42,6 +63,9 @@ class ovip_axi_stream_exit_from_reset_test extends ovip_axi_stream_base_test;
 		phase.raise_objection(this);
 		custom_report_server.in_order = 0;
 		repeat(4) @(tx_vif.master_cb);
+		if(tx_log.q.size() != 1 || rx_log.q.size() != 1 || rx_log.q[0].first_beat_time != 1ns)
+			`uvm_error("EXIT_RST_TEST", $sformatf("transfer on the first edge (1.0ns) with ARESETn HIGH: tx_log=%0d rx_log=%0d first_beat_time=%0t",
+				tx_log.q.size(), rx_log.q.size(), rx_log.q.size() ? rx_log.q[0].first_beat_time : 0))
 
 		// 2. TVALID is Z during the reset, from its second cycle, and on the
 		//    exit edge

@@ -135,6 +135,49 @@ class ovip_apb_reset_on_setup_test extends ovip_apb_base_test;
 			for(int odd_cycle = 0; odd_cycle < 2; odd_cycle++)
 				reset_on_setup(b2b, odd_cycle);
 
+		// A SETUP cycle on the first clock edge where PRESETn is sampled HIGH:
+		// both monitors and the completer driver must take it on that edge.
+		begin
+			int n_req, n_comp;
+			bit got_pready = 0;
+			@(vif.master_cb);
+			force_presetn(0);
+			repeat(3) @(vif.master_cb);
+			n_req  = req_cont.seen.size();
+			n_comp = comp_cont.seen.size();
+			force_presetn(1);
+			vif.master_cb.psel    <= 1'b1;
+			vif.master_cb.penable <= 1'b0;
+			vif.master_cb.paddr   <= 'h30;
+			vif.master_cb.pwrite  <= 1'b1;
+			vif.master_cb.pwdata  <= 32'h3333_3333;
+			vif.master_cb.pstrb   <= 4'hF;
+			@(vif.master_cb);   // first edge with PRESETn sampled HIGH: SETUP
+			repeat(10)
+			begin
+				vif.master_cb.penable <= 1'b1;
+				@(vif.master_cb);
+				if(vif.master_cb.pready === 1'b1)
+				begin
+					got_pready = 1;
+					vif.master_cb.psel    <= 1'b0;
+					vif.master_cb.penable <= 1'b0;
+					vif.master_cb.paddr   <= '0;
+					vif.master_cb.pwrite  <= 1'b0;
+					vif.master_cb.pwdata  <= '0;
+					vif.master_cb.pstrb   <= '0;
+					break;
+				end
+			end
+			if(!got_pready)
+				`uvm_error("RST_SETUP_TEST", "SETUP on the first edge with PRESETn HIGH got no PREADY")
+			if(req_cont.seen.size() != n_req + 1 || comp_cont.seen.size() != n_comp + 1)
+				`uvm_error("RST_SETUP_TEST", $sformatf("SETUP on the first edge with PRESETn HIGH: %0d and %0d seen, expected 1 and 1",
+					req_cont.seen.size() - n_req, comp_cont.seen.size() - n_comp))
+			if(mem.read('h30) !== 32'h3333_3333)
+				`uvm_error("RST_SETUP_TEST", $sformatf("SETUP on the first edge with PRESETn HIGH: mem[0x30] is 0x%0h, expected 0x33333333", mem.read('h30)))
+		end
+
 		#200ns;
 		phase.drop_objection(this);
 	endtask

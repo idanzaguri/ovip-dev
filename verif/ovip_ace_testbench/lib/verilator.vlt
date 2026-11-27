@@ -1,0 +1,6 @@
+`verilator_config
+// Config file for Verilator runs of ovip_ace_testbench (test_runner --simulator verilator).
+// (A comment must not start with the word verilator: that is a metacomment.)
+// Mid-test reset forces tb.aresetn via uvm_hdl_force.
+forceable      -module "tb" -var "aresetn"
+public_flat_rw -module "tb" -var "aresetn"

@@ -20,7 +20,6 @@ REPO = Path(__file__).resolve().parents[4]
 
 # Warnings that are not the VIP's problem (see references/eda-playground.md).
 KNOWN_WARNINGS = [
-    r"Warning-\[TLRCE\]",      # VCS: repeat (size) in ovip_mem.sv, 64-bit count
     r"\*W,PRPASZ",             # xmsim probe-size notice on uvm_string_to_bits
     r"Warning-\[LINX_KRNL\]",  # VCS: the Playground server's Linux kernel
 ]
@@ -56,11 +55,16 @@ def main():
         warns = [w for w in COMP_WARN.findall(txt) if not any(re.search(k, w) for k in KNOWN_WARNINGS)]
         interrupted = "Execution interrupted" in txt
         done = re.search(r"(^|\n)Done\s*$", txt) is not None   # Xcelium prints "Loading snapshot ... Done" too
-        finished = "$finish" in txt or "Simulation complete" in txt or "OVIP: compiled and elaborated" in txt
+        has_summary = "--- UVM Report Summary ---" in txt
+        if bundle == "all":
+            completed = "OVIP: compiled and elaborated" in txt
+        else:
+            completed = (has_summary and err == 0 and fatal == 0
+                         and ("$finish" in txt or "Simulation complete" in txt))
 
         if interrupted:
             verdict = "KNOWN" if test in KNOWN_INTERRUPTED else "FAIL"
-        elif cerr or err or fatal or (err is None and not finished) or not done:
+        elif cerr or warns or err or fatal or not completed or not done:
             verdict = "FAIL"
         else:
             verdict = "PASS"

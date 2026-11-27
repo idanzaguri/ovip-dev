@@ -174,7 +174,7 @@ comp_cfg.set_check_action("APB_SLAVE_SEQ/UNALIGNED_PADDR", UVM_NO_ACTION);
 - Only the report changes. The check still runs, and what it does beside the report stays.
 - The setting is per agent. The other agents report the check as before.
 - The methods use the UVM report overrides of the components (`set_report_severity_id_override`, `set_report_severity_id_action`). You can call these on a component yourself, for example to change a report during the run. Then give the full ID, with the agent tag: `REQ/APB_MON/READ_STRB`.
-- A `UVM_FATAL` is not a check. These methods do not change it.
+- A `UVM_FATAL` is not a check: `set_check_severity()` does not change it (`set_check_action()` also sets the `UVM_FATAL` action for the ID so a check promoted to `UVM_FATAL` keeps its configured action).
 
 ### Monitor checks
 
@@ -197,11 +197,12 @@ All are `UVM_ERROR`.
 |---|---|---|---|
 | `APB_DRV/TR_CHK/WIDTH` | `UVM_WARNING` | master driver | A field of the item that does not fit the configured width of its signal. |
 | `APB_DRV/TR_CHK/READ_STRB` | `UVM_WARNING` | master driver | A read item with `strb` not 0. PSTRB is driven low. |
-| `APB_SLAVE_DRV` | `UVM_WARNING` | slave driver | A slave sequence that returned an item off the clock edge. |
+| `APB_SLAVE_DRV/OFF_EDGE` | `UVM_WARNING` | slave driver | A slave sequence that returned an item off the clock edge. |
 | `APB_SLAVE_SEQ/UNALIGNED_PADDR` | `UVM_WARNING` | base slave sequence | A PADDR that is not aligned to the data bus width. The sequence aligns it down. |
 | `SLAVE_SEQ/OUT_OF_RANGE` | `UVM_ERROR` | base slave sequence | A request that touches an address outside the valid ranges of the memory. |
 | `APB_RW_SEQ/SLVERR` | `UVM_ERROR` | `ovip_apb_simple_rw_seq` | A SLVERR on a write or a read of the sequence. |
 | `APB_RW_SEQ/MISMATCH` | `UVM_ERROR` | `ovip_apb_simple_rw_seq` | Read data that differs from the data the sequence wrote. |
+| `APB_LOG` | `UVM_WARNING` | `ovip_apb_trans_logger` | A transaction log file that could not be opened. |
 
 ## Compile-Time Defines
 

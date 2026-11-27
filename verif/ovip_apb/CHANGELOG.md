@@ -35,6 +35,23 @@ breaks are called out explicitly in their changelog entry.
     and `APB_DRV/TR_CHK/READ_STRB`.
   - The errors `APB_RW_SEQ` of `ovip_apb_simple_rw_seq` are
     `APB_RW_SEQ/SLVERR` and `APB_RW_SEQ/MISMATCH`.
+  - The off-clock-edge warning of `ovip_apb_slave_driver` was `APB_SLAVE_DRV`
+    and is `APB_SLAVE_DRV/OFF_EDGE` (`APB_SLAVE_DRV` stays for `uvm_info`).
+- `ovip_apb_monitor::get()` checks `pending_rsp_req.size()` again in a loop
+  after `wait()`, before `pop_front()`, as `ovip_axi_monitor` and
+  `ovip_axi_stream_monitor` do: a guard against the queue being emptied in
+  the same time step, as when two sequences call `get()` at once.
+- `ovip_apb_monitor::send_rsp_req` and `ovip_apb_scoreboard::write_exp`
+  (`defensive_copy_expected`) clone transactions with `clone()`, and component
+  and sequence transaction creations pass their UVM context so scoped instance
+  overrides apply.
+
+### Fixed -- VIP
+
+- `ovip_apb_monitor::bus_monitor()` and `ovip_apb_slave_driver::response_driver()`
+  started on the first clock edge where `PRESETn` was sampled HIGH and waited
+  for the next edge, missing a SETUP cycle presented on that first edge. Both
+  now inspect the starting edge before waiting.
 
 ### Added -- testbench
 
@@ -43,6 +60,12 @@ breaks are called out explicitly in their changelog entry.
   an unaligned PADDR give two UVM_INFO lines and no UVM_WARNING.
 - `ovip_apb_agent_config_test` checks that a clone carries the check report
   settings.
+
+### Changed -- testbench
+
+- `ovip_apb_reset_on_setup_test`: a SETUP cycle presented on the first clock
+  edge where `PRESETn` is sampled HIGH is captured by both monitors and
+  answered by the completer on that transfer.
 
 ## [0.4.0] -- 2026-11-12
 

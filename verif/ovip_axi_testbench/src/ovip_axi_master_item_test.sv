@@ -39,6 +39,8 @@ endclass : ovip_axi_master_item_seq
 
 class ovip_axi_master_item_test extends ovip_axi_base_test;
 
+	ovip_axi_agent_config master_wo_cfg;
+	ovip_axi_agent        master_agent_wo;
 	int checks = 0;
 
 	`uvm_component_utils(ovip_axi_master_item_test)
@@ -49,8 +51,25 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 
 	function void build_phase(uvm_phase phase);
 		super.build_phase(phase);
-		master_cfg.protocol_type = OVIP_PROTOCOL_AXI4;
-		slave_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+		master_cfg.protocol_type  = OVIP_PROTOCOL_AXI4;
+		master_cfg.interface_type = OVIP_AXI_READ_ONLY_INTERFACE;
+		slave_cfg.protocol_type   = OVIP_PROTOCOL_AXI4;
+
+		// A write-only master sharing master_axi_if with the read-only
+		// master_agent, capped at 1 outstanding transaction. Completed reads
+		// on the shared interface must not decrement its outstanding counter.
+		master_wo_cfg = ovip_axi_agent_config::type_id::create("master_wo_cfg");
+		master_wo_cfg.agent_type                   = OVIP_MASTER_AGENT;
+		master_wo_cfg.is_active                    = UVM_ACTIVE;
+		master_wo_cfg.protocol_type                = OVIP_PROTOCOL_AXI4;
+		master_wo_cfg.interface_type               = OVIP_AXI_WRITE_ONLY_INTERFACE;
+		master_wo_cfg.bus_width                    = OVIP_AXI_BUS_WIDTH_8B;
+		master_wo_cfg.addr_width                   = 40;
+		master_wo_cfg.wr_id_width                  = 10;
+		master_wo_cfg.rd_id_width                  = 10;
+		master_wo_cfg.num_outstanding_transactions = 1;
+		master_agent_wo = ovip_axi_agent::type_id::create("master_agent_wo", this);
+		master_agent_wo.cfg = master_wo_cfg;
 	endfunction : build_phase
 
 	function void expect_ok(bit ok, string what);
@@ -137,7 +156,7 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 				bus_strb.push_back(master_vif.monitor_cb.wstrb);
 			end
 		join_none
-		seq.start(master_agent.sqr);
+		seq.start(master_agent_wo.sqr);
 		repeat(2) @(master_vif.monitor_cb);   // the slave sequence writes the memory on BRESP
 		disable w_watch;
 
@@ -156,6 +175,41 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 				$sformatf("the README example: the memory holds 0x%02x at 0x%0x", in_mem[ii], 'h5 + ii));
 	endtask : readme_alignment_example
 
+	// After 4 reads completed on master_agent (read-only), master_agent_wo
+	// (write-only, num_outstanding_transactions = 1) sends two writes while
+	// BRESP is delayed: the second AW must wait for the first B handshake.
+	task shared_interface_outstanding();
+		ovip_axi_master_item_seq seq = ovip_axi_master_item_seq::type_id::create("wo_seq");
+		ovip_axi_trans wr0 = ovip_axi_trans::type_id::create("wr0");
+		ovip_axi_trans wr1 = ovip_axi_trans::type_id::create("wr1");
+		realtime aw_times[$], b_times[$];
+
+		slave_seq.min_bresp_delay = 6;
+		slave_seq.max_bresp_delay = 6;
+		wr0.tr_type = OVIP_AXI_WRITE_TRANS; wr0.burst = OVIP_AXI_BURST_INCR; wr0.size = OVIP_AXI_SIZE_8B;
+		wr0.addr = 'h2000; wr0.len = 0; wr0.id = 1; wr0.data_beats = '{64'h11}; wr0.strb_beats = '{8'hFF};
+		wr1.tr_type = OVIP_AXI_WRITE_TRANS; wr1.burst = OVIP_AXI_BURST_INCR; wr1.size = OVIP_AXI_SIZE_8B;
+		wr1.addr = 'h2008; wr1.len = 0; wr1.id = 2; wr1.data_beats = '{64'h22}; wr1.strb_beats = '{8'hFF};
+		seq.items.push_back(wr0);
+		seq.items.push_back(wr1);
+
+		fork : wo_watch
+			forever begin
+				@(master_vif.monitor_cb iff master_vif.monitor_cb.awvalid && master_vif.monitor_cb.awready);
+				aw_times.push_back($realtime);
+			end
+			forever begin
+				@(master_vif.monitor_cb iff master_vif.monitor_cb.bvalid && master_vif.monitor_cb.bready);
+				b_times.push_back($realtime);
+			end
+		join_none
+		seq.start(master_agent_wo.sqr);
+		disable wo_watch;
+
+		expect_ok(aw_times.size() == 2 && b_times.size() == 2 && aw_times[1] > b_times[0],
+			$sformatf("write-only master with num_outstanding_transactions=1 on shared interface: aw_times=%p b_times=%p", aw_times, b_times));
+	endtask : shared_interface_outstanding
+
 	task main_phase(uvm_phase phase);
 		super.main_phase(phase);
 		phase.raise_objection(this);
@@ -163,6 +217,7 @@ class ovip_axi_master_item_test extends ovip_axi_base_test;
 		read_with_data_delay();
 		readme_alignment_example();
 		read_sent_again();
+		shared_interface_outstanding();
 
 		#100ns;
 		`uvm_info("MASTER_ITEM", $sformatf("%0d expect_ok(s) passed", checks), UVM_LOW)

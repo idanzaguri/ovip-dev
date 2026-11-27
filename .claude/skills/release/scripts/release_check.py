@@ -12,6 +12,9 @@ Checks:
   - per VIP: the VERSION file names the version of the changelog's top heading
   - config switches: members added to verif/<vip>/src/<vip>_agent_config.sv in
     the range that the CHANGELOG never names (the v0.4.0 near-miss)
+  - check reports: every uvm_warning / uvm_error ID on an agent component or
+    sequence (including macros and seqlib/) matches the VIP's README "Check
+    Reports" tables in both directions
   - new source files in the range that no package include or filelist pulls in
     (the break an adopter of the public repo hits first)
   - every submodule (bin/runners) points at a commit that exists on its
@@ -32,7 +35,12 @@ VERIF = REPO / "verif"
 PUBLIC = "idanzaguri/ovip"
 VIPS = ["ovip_common", "ovip_axi", "ovip_apb", "ovip_axi_stream", "ovip_ace"]
 
-MEMBER_RE = re.compile(r"^\+\s*(?:rand\s+)?(?:bit|int|int unsigned|longint|shortint|byte|string|real|time)\s+(\w+)\s*(?:=[^;]*)?;")
+MEMBER_RE = re.compile(
+    r"^\+(?:\t| {1,4})(?!\s)(?:rand\s+)?"
+    r"(?:(?:bit|logic|int|longint|shortint|byte)(?:\s+unsigned|\s+signed)?(?:\s*\[[^\]]+\])?"
+    r"|string|real|time|ovip_\w+)"
+    r"\s+(\w+)\s*(?:=[^;]*)?;"
+)
 
 
 def git(*args):
@@ -41,12 +49,87 @@ def git(*args):
 
 def last_sync_sha():
     try:
-        out = subprocess.run(["gh", "api", f"repos/{PUBLIC}/commits", "--jq", ".[0].commit.message"],
-                             capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(
+            ["gh", "api", f"repos/{PUBLIC}/commits?per_page=100", "--jq", ".[].commit.message"],
+            capture_output=True, text=True, check=True,
+        ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
     m = re.search(r"Sync from ovip-dev @ ([0-9a-f]{4,})", out)
     return m.group(1) if m else None
+
+
+def strip_sv_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def parse_check_macros():
+    """Return ({macro_name: fixed_id}, {macro_name: param_idx}) for macros in
+    verif/ovip_*/src/*_macros.sv that emit uvm_warning or uvm_error."""
+    fixed, param = {}, {}
+    uvm_re = re.compile(
+        r'`uvm_(?:warning|error)\s*\(\s*(?:\{\s*MESSAGE_TAG\s*,\s*"([^"]+)"\s*\}|"([^"]+)"|(\w+))'
+    )
+    for mf in sorted(VERIF.glob("ovip_*/src/*_macros.sv")):
+        joined = strip_sv_comments(mf.read_text()).replace("\\\n", " ")
+        for line in joined.splitlines():
+            m = re.match(r"^\s*`define\s+(\w+)\s*\(([^)]*)\)\s*(.*)$", line)
+            if not m:
+                continue
+            name, raw_params, body = m.group(1), m.group(2), m.group(3)
+            params = [p.strip() for p in raw_params.split(",") if p.strip()]
+            um = uvm_re.search(body)
+            if not um:
+                continue
+            lit = um.group(1) or um.group(2)
+            if lit:
+                fixed[name] = lit
+            elif um.group(3) in params:
+                param[name] = params.index(um.group(3))
+    return fixed, param
+
+
+def code_check_ids(vdir, macro_fixed, macro_param):
+    """uvm_warning / uvm_error IDs reported by agent components and sequences
+    under vdir/src (including seqlib/). Skips uvm_info, uvm_fatal, and standalone
+    objects/scoreboards (*_agent_config.sv, *_scoreboard.sv, *_trans.sv)."""
+    src_dir = vdir / "src"
+    if not src_dir.is_dir():
+        return set()
+    ids = set()
+    direct_re = re.compile(
+        r'`uvm_(?:warning|error)\s*\(\s*(?:\{\s*MESSAGE_TAG\s*,\s*"([^"]+)"\s*\}|"([^"]+)")'
+    )
+    for sv in sorted(src_dir.rglob("*.sv")):
+        if sv.name.endswith(("_agent_config.sv", "_scoreboard.sv", "_trans.sv", "_macros.sv")):
+            continue
+        txt = strip_sv_comments(sv.read_text())
+        for m in direct_re.finditer(txt):
+            ids.add(m.group(1) or m.group(2))
+        for mname, cid in macro_fixed.items():
+            if re.search(rf"`{mname}\s*\(", txt):
+                ids.add(cid)
+        for mname, idx in macro_param.items():
+            if idx == 0:
+                pat = rf'`{mname}\s*\(\s*(?:\{{\s*MESSAGE_TAG\s*,\s*"([^"]+)"\s*\}}|"([^"]+)")'
+                for m in re.finditer(pat, txt):
+                    ids.add(m.group(1) or m.group(2))
+    return ids
+
+
+def readme_check_ids(vdir):
+    """Message IDs listed in the tables under '## Check Reports' in README.md."""
+    readme = vdir / "README.md"
+    if not readme.is_file():
+        return None
+    m = re.search(r"^## Check Reports\b(.*?)(?=^## |\Z)", readme.read_text(), re.S | re.M)
+    if not m:
+        return None
+    sub = re.search(r"^### .*", m.group(1), re.S | re.M)
+    if not sub:
+        return set()
+    return set(re.findall(r"^\|\s*`([^`]+)`\s*\|", sub.group(0), re.M))
 
 
 def unreleased_block(changelog):
@@ -93,6 +176,9 @@ def main():
     if not commits:
         print("nothing to release")
 
+    macro_fixed, macro_param = parse_check_macros()
+    readme_ids_by_vip = {vip: readme_check_ids(VERIF / vip) for vip in VIPS}
+
     print("\nper VIP:")
     for vip in VIPS:
         vdir = VERIF / vip
@@ -120,18 +206,36 @@ def main():
 
         cfg = vdir / "src" / f"{vip}_agent_config.sv"
         if cfg.is_file():
+            cl_added = "\n".join(
+                l[1:] for l in git("diff", since, "--", str(vdir / "CHANGELOG.md")).splitlines()
+                if l.startswith("+") and not l.startswith("+++")
+            )
             diff = git("diff", rng, "--", str(cfg))
             for line in diff.splitlines():
                 m = MEMBER_RE.match(line)
-                if m and m.group(1) not in text:
-                    problems.append(f"{vip}: new config member `{m.group(1)}` is not named in CHANGELOG.md")
+                if m and m.group(1) not in cl_added:
+                    problems.append(f"{vip}: new config member `{m.group(1)}` is not named in CHANGELOG.md changes since {since}")
 
-        added = git("diff", "--name-only", "--diff-filter=A", rng, "--", str(vdir / "src")).strip().splitlines()
+        added = [
+            f for f in git("diff", "--name-only", "--diff-filter=A", rng, "--", str(vdir)).strip().splitlines()
+            if f.endswith(".sv")
+        ]
         for f in added:
             name = Path(f).name
             pulled = subprocess.run(["grep", "-rl", name, str(vdir)], capture_output=True, text=True).stdout.split()
             if not [p for p in pulled if p != str(REPO / f) and p.endswith((".sv", ".f"))]:
                 problems.append(f"{vip}: new file {f} is not included by any package or filelist")
+
+        r_ids = readme_ids_by_vip[vip]
+        if r_ids is not None:
+            c_ids = code_check_ids(vdir, macro_fixed, macro_param)
+            inherited = (readme_ids_by_vip.get("ovip_axi") or set()) if vip == "ovip_ace" else set()
+            missing_doc = sorted((c_ids - inherited) - r_ids)
+            stale_doc = sorted(r_ids - c_ids)
+            if missing_doc:
+                problems.append(f"{vip}: check ID(s) in code missing from README Check Reports: {', '.join(missing_doc)}")
+            if stale_doc:
+                problems.append(f"{vip}: README Check Reports lists ID(s) not in code: {', '.join(stale_doc)}")
 
     for line in git("submodule", "status").splitlines():
         sha, path = line.split()[:2]

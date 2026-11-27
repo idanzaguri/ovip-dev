@@ -78,11 +78,12 @@ class ovip_check_reports extends uvm_object;
 
 
 	// UVM takes the action of a report by the severity it has after the
-	// severity override, so the action is set for the three of them.
+	// severity override, so the action is set for all four of them.
 	protected function void apply_action(uvm_component comp, string id, uvm_action action);
 		comp.set_report_severity_id_action(UVM_INFO,    id, action);
 		comp.set_report_severity_id_action(UVM_WARNING, id, action);
 		comp.set_report_severity_id_action(UVM_ERROR,   id, action);
+		comp.set_report_severity_id_action(UVM_FATAL,   id, action);
 	endfunction : apply_action
 
 endclass : ovip_check_reports

@@ -48,6 +48,37 @@ breaks are called out explicitly in their changelog entry.
     `TR_CHK/STRB_BEATS`, `TR_CHK/AXSIZE`, `TR_CHK/LITE_LEN`,
     `TR_CHK/LITE_SIZE`, `TR_CHK/AXI3_LEN`, `TR_CHK/DATA_DELAY` and
     `TR_CHK/INTERFACE_TYPE`.
+  - The 4KB page warning of `ovip_axi_simple_rd_bursts_seq` and
+    `ovip_axi_simple_wr_bursts_seq` was `BAD_USE` and is
+    `AXI_SIMPLE_SEQ/PAGE_4K`; the `auto_byte_lanes_alignment` fatal of
+    `ovip_axi_simple_wr_bursts_seq` is `AXI_SIMPLE_SEQ/BAD_USE`.
+- `ovip_axi_monitor::send_rsp_req` and `ovip_axi_scoreboard::write_exp`
+  (`defensive_copy_expected`) clone incoming transactions with `clone()`
+  instead of `ovip_axi_trans::type_id::create()` + `copy()`, `ovip_axi_trans_logger`
+  takes an optional `header_proto`, and component/sequence transaction
+  creations pass their UVM context so subclasses (such as `ovip_ace_trans`) and
+  scoped instance overrides work without a global factory type override.
+
+### Fixed -- VIP
+
+- `ovip_axi_base_slave_sequence::request_in_range` rounded the start of INCR
+  and FIXED bursts down to `addr & ~(size_bytes - 1)`, refusing a legal
+  unaligned burst when the lower bytes of its first container lay outside a
+  valid range that begins inside a word. INCR now checks from `tr.addr` to the
+  same end, and FIXED checks `size_bytes - tr.addr % size_bytes` bytes from
+  `tr.addr`.
+- `ovip_axi_master_driver` gated neither its wake condition nor its
+  `--num_outstanding_rd` and `--num_outstanding_wr` decrements by
+  `cfg.interface_type`. On a shared interface with a read-only and a
+  write-only master agent, the other direction's completions decremented the
+  unused counter below zero and defeated `cfg.num_outstanding_transactions`.
+- `ovip_axi_monitor` (`sample_write_data`, `sample_read_data`,
+  `check_wr_data_phase_post_address`) and `ovip_axi_master_driver`
+  (`sample_rd_response`) indexed `transfer_starting_byte_lane[]` past `tr.len`
+  when a broken burst carried more beats than `AxLEN + 1`, which could add
+  false `AXI_MON/INVALID_WSTRB` errors on narrow extra beats.
+- Removed a stray trailing backtick from the `OVIP_AXI_MON_XZ_CHECK` message
+  string in `ovip_axi_macros.sv`.
 
 ### Added -- testbench
 
@@ -56,6 +87,24 @@ breaks are called out explicitly in their changelog entry.
   changed is still a UVM_ERROR of both monitors.
 - `ovip_axi_agent_config_test` checks that a clone carries the check report
   settings.
+
+### Changed -- testbench
+
+- `ovip_axi_slave_out_of_range_test`: unaligned 4B INCR and FIXED bursts
+  starting at `0x1002` inside a valid range `[0x1001, 0x1102)` complete with
+  OKAY and read back their bytes.
+- `ovip_axi_master_item_test`: a write-only master (`num_outstanding_transactions = 1`)
+  sharing the interface with a read-only master waits for its first B
+  handshake before issuing its second AW after completed reads.
+- `ovip_axi_bad_dba_test`: narrow 4B INCR writes on an 8B bus with 2 data
+  beats while `AWLEN` is forced to 0 on the wire (address-first and
+  data-before-address) report the length errors with no false
+  `AXI_MON/INVALID_WSTRB`.
+- `ovip_mem_space_test`: 64-bit address wraparound checks on `is_valid()`,
+  `covers()`, `add_valid_range()` and `add_region()`, and negative `size`
+  refusal in `read_bytestream()`.
+- `ovip_axi_simple_bursts_seq_test`: casts the 64-bit queue index `(tr.addr -
+  base - offset) / 'h40` to `int`, avoiding Xcelium's `*W,BIGWBS` warning.
 
 ## [0.6.0] -- 2026-11-12
 
