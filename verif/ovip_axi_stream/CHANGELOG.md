@@ -9,6 +9,8 @@ breaks are called out explicitly in their changelog entry.
 
 ## [Unreleased]
 
+## [0.4.0] -- 2026-11-27
+
 ### Added -- VIP
 
 - `cfg.set_check_severity(id, severity)` and `cfg.set_check_action(id, action)`

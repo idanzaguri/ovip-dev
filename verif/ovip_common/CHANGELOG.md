@@ -8,6 +8,8 @@ and this package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.6.0] -- 2026-11-27
+
 ### Added
 
 - `ovip_check_reports` in `ovip_global_pkg`: the settings of how one agent
